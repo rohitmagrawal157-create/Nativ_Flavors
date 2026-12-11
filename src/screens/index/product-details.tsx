@@ -651,7 +651,7 @@ export default function ProductDetails() {
             </div>
 
             {/* Product info */}
-            <div className="lg:max-w-[635px] w-full min-h-[700px] flex flex-col gap-4">
+            <div className="lg:max-w-[635px] w-full lg:min-h-[700px] flex flex-col gap-4">
 
               <ProductHeader
                 name={productName}

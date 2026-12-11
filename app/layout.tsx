@@ -1,10 +1,24 @@
 import type { Metadata } from 'next'
+import { Playfair_Display, Poppins } from 'next/font/google'
 import { Suspense } from 'react'
 import '@/assets/css/style.css'
-import '@/assets/fonts/stylesheet.css'
 import '@/index.css'
 import 'aos/dist/aos.css'
 import SideSocialHandler from '@/components/social/SideSocialHandler'
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-poppins',
+})
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  display: 'swap',
+  variable: '--font-playfair',
+})
 
 export const metadata: Metadata = {
   title: {
@@ -21,7 +35,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="light" suppressHydrationWarning>
+    <html lang="en" className={`light ${poppins.variable} ${playfair.variable}`} suppressHydrationWarning>
       <body
         className="dark:bg-title"
         style={{ width: '100%', overflowX: 'hidden', margin: 0, padding: 0 }}

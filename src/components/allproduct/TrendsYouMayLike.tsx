@@ -1,36 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState, type MouseEvent } from 'react'
-import { isWishlisted, toggleWishlist } from '@/api/wishlist.api'
-import ProductHoverPhotos from '@/components/product/hover-photos'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { API_BASE_URL } from '@/lib/env'
-import { CLAY_FOREST, namedCategoryTone } from '@/lib/brand'
 import { Link } from '@/lib/router'
+import { CLAY_FOREST, namedCategoryTone } from '@/lib/brand'
+import { getWishlist, toggleWishlist } from '@/api/wishlist.api'
 
 type Row = Record<string, unknown>
-
-export type ShopCategory = {
-  id: string
-  name: string
-  slug: string
-  description: string
-  imageUrl: string
-  accent: string
-  count: number
-}
-
-export type ShopSku = {
-  id: string
-  name: string
-  size: string
-  group: string
-}
-
-export type ShopGroup = {
-  id: string
-  name: string
-  slug: string
-}
 
 function textFrom(row: Row, keys: string[]) {
   for (const key of keys) {
@@ -40,23 +16,11 @@ function textFrom(row: Row, keys: string[]) {
   return ''
 }
 
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
 function mediaUrl(raw: string) {
-  if (!raw) return ''
-  if (/^https?:\/\//i.test(raw)) return raw
-  return `${API_BASE_URL}${raw.startsWith('/') ? raw : `/${raw}`}`
-}
-
-function accentFor(name: string, fromApi: string) {
-  if (/^#[0-9a-f]{6}$/i.test(fromApi)) return fromApi
-  return namedCategoryTone(name)?.solid ?? CLAY_FOREST
+  const value = raw.trim()
+  if (!value) return ''
+  if (/^https?:\/\//i.test(value)) return value
+  return `${API_BASE_URL}${value.startsWith('/') ? value : `/${value}`}`
 }
 
 function isActive(row: Row) {
@@ -65,142 +29,33 @@ function isActive(row: Row) {
 }
 
 function asRows(json: unknown): Row[] {
-  if (!json || typeof json !== 'object') return []
-  const record = json as Row
-  if (Array.isArray(record.data)) return record.data as Row[]
   if (Array.isArray(json)) return json as Row[]
-  return []
+  const data = (json as { data?: unknown } | null)?.data
+  return Array.isArray(data) ? (data as Row[]) : []
 }
 
-function countFrom(row: Row) {
-  const raw = row.products_count ?? row.product_count ?? row.active_products_count ?? row.products
-  if (typeof raw === 'number') return raw
-  if (typeof raw === 'string' && raw.trim() !== '' && !Number.isNaN(Number(raw))) return Number(raw)
-  if (Array.isArray(raw)) return raw.filter((item) => isActive((item ?? {}) as Row)).length
-  return null
-}
-
-export function categoryHref(slug: string) {
-  return `/shop/${slug}`
-}
-
-export async function loadShopCategories(): Promise<ShopCategory[]> {
-  const [categoryRes, groupedRes] = await Promise.all([
-    fetch(`${API_BASE_URL}/api/categories`, { headers: { Accept: 'application/json' } }),
-    fetch(`${API_BASE_URL}/api/category-products`, { headers: { Accept: 'application/json' } }),
-  ])
-  if (!categoryRes.ok) throw new Error(`HTTP ${categoryRes.status}`)
-  const categoryJson = await categoryRes.json()
-  if (categoryJson?.status === false) throw new Error('API returned status: false')
-
-  const counts = new Map<string, number>()
-  if (groupedRes.ok) {
-    const groupedJson = await groupedRes.json()
-    for (const row of asRows(groupedJson)) {
-      const id = String(row.category_id ?? row.id ?? '')
-      const products = Array.isArray(row.product) ? row.product : Array.isArray(row.products) ? row.products : []
-      const active = products.filter((item) => isActive((item ?? {}) as Row)).length
-      if (id) counts.set(id, active)
-    }
-  }
-
-  return asRows(categoryJson)
-    .filter(isActive)
-    .map((row) => {
-      const name = textFrom(row, ['name', 'title'])
-      const id = String(row.id ?? '')
-      const listed = countFrom(row)
-      return {
-        id,
-        name,
-        slug: textFrom(row, ['slug', 'category_slug']) || slugify(name),
-        description: textFrom(row, ['description', 'short_description', 'tagline']),
-        imageUrl: mediaUrl(textFrom(row, ['image_url', 'image', 'banner', 'photo'])),
-        accent: accentFor(name, textFrom(row, ['accent_color', 'accent'])),
-        count: listed ?? counts.get(id) ?? 0,
-      }
-    })
-    .filter((category) => category.name && category.slug)
-}
-
-function skuFrom(row: Row): ShopSku {
-  const variants = Array.isArray(row.variants) ? row.variants as Row[] : []
-  const variantSize = variants
-    .map((variant) => textFrom(variant, ['size', 'weight', 'name', 'label']))
-    .filter(Boolean)
-    .join(', ')
-  return {
-    id: String(row.product_id ?? row.id ?? ''),
-    name: textFrom(row, ['name', 'title']) || 'Product',
-    size: textFrom(row, ['size', 'weight', 'net_weight', 'unit', 'sku_size']) || variantSize,
-    group: textFrom(row, ['sub_category', 'subcategory', 'subgroup', 'group', 'child_category']),
-  }
-}
-
-export async function loadCategoryDetail(slug: string): Promise<{
-  category: ShopCategory
-  groups: ShopGroup[]
-  products: ShopSku[]
-} | null> {
-  const [categories, navRes] = await Promise.all([
-    loadShopCategories(),
-    fetch(`${API_BASE_URL}/api/navbar-categories`, { headers: { Accept: 'application/json' } }),
-  ])
-  const category = categories.find((item) => item.slug === slug)
-  if (!category) return null
-
-  let groups: ShopGroup[] = []
-  if (navRes.ok) {
-    const navJson = await navRes.json()
-    const match = asRows(navJson).find((row) => String(row.id ?? '') === category.id)
-    const children = Array.isArray(match?.children) ? match.children as Row[] : []
-    groups = children.filter(isActive).map((child) => {
-      const name = textFrom(child, ['name', 'title'])
-      return {
-        id: String(child.id ?? ''),
-        name,
-        slug: textFrom(child, ['slug']) || slugify(name),
-      }
-    }).filter((group) => group.name)
-  }
-
-  const productRes = await fetch(`${API_BASE_URL}/api/categories/${category.id}/products`, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!productRes.ok) throw new Error(`HTTP ${productRes.status}`)
-  const productJson = await productRes.json()
-  const products = asRows(productJson).filter(isActive).map(skuFrom).filter((sku) => sku.name)
-
-  return { category, groups, products }
-}
-
-export async function loadGroupProducts(groupId: string): Promise<ShopSku[]> {
-  const res = await fetch(`${API_BASE_URL}/api/categories/${groupId}/products`, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const json = await res.json()
-  return asRows(json).filter(isActive).map(skuFrom).filter((sku) => sku.name)
-}
-
-const TREND_LIMIT = 8
+// ─── Carousel settings ──────────────────────────────────────────────────────
+const MAX_ITEMS = 20
+const REEL_STEP_MS = 2000
 
 type TrendProduct = {
   id: string
   name: string
   category: string
-  imageUrl: string
   images: string[]
   price: string
   compareAt: string
   off: string
-  sale: string
 }
 
-function rupee(value: string) {
-  const amount = Number(value)
+function toNumber(value: unknown) {
+  const n = parseFloat(String(value ?? '').replace(/[^0-9.]/g, ''))
+  return Number.isFinite(n) ? n : 0
+}
+
+function rupee(amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return ''
-  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 }
 
 function categoryName(row: Row) {
@@ -220,29 +75,23 @@ function galleryFrom(row: Row) {
   return list
 }
 
-function trendFrom(row: Row): TrendProduct | null {
+function trendFrom(row: Row, fallbackCategory = ''): TrendProduct | null {
   const id = String(row.product_id ?? row.id ?? '')
   const name = textFrom(row, ['name', 'title'])
   if (!id || !name) return null
-  const priceRaw = Number(textFrom(row, ['price', 'sale_price', 'product_price']))
-  const compareRaw = Number(textFrom(row, ['original_price', 'mrp']))
-  const price = rupee(String(priceRaw))
-  const compare = rupee(String(compareRaw))
-  const images = galleryFrom(row)
-  const imageUrl = images[0] ?? ''
-  const percent = compareRaw > priceRaw && priceRaw > 0
-    ? Math.round(((compareRaw - priceRaw) / compareRaw) * 100)
-    : 0
+
+  const price = toNumber(textFrom(row, ['price', 'sale_price', 'product_price']))
+  const mrp = toNumber(textFrom(row, ['original_price', 'mrp']))
+  const percent = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0
+
   return {
     id,
     name,
-    category: categoryName(row),
-    imageUrl,
-    images,
-    price,
-    compareAt: compare && compare !== price ? compare : '',
+    category: categoryName(row) || fallbackCategory,
+    images: galleryFrom(row),
+    price: rupee(price),
+    compareAt: percent > 0 ? rupee(mrp) : '',
     off: percent > 0 ? `${percent}% off` : '',
-    sale: percent > 0 ? `${percent}%` : '',
   }
 }
 
@@ -250,28 +99,29 @@ function prefer(current: string, next: string) {
   return current || next
 }
 
+// 2 requests (pehle N+1 the): saare products + category-wise products
 async function loadTrendProducts(): Promise<TrendProduct[]> {
   const headers = { Accept: 'application/json' }
-  const [productRes, categoryRes] = await Promise.all([
+  const [productsRes, groupedRes] = await Promise.allSettled([
     fetch(`${API_BASE_URL}/api/products`, { headers }),
-    fetch(`${API_BASE_URL}/api/categories`, { headers }),
+    fetch(`${API_BASE_URL}/api/category-products`, { headers }),
   ])
-  const productJson = productRes.ok ? await productRes.json() : { data: [] }
-  if (!productRes.ok && !categoryRes.ok) throw new Error(`HTTP ${productRes.status}`)
 
-  const categoryJson = categoryRes.ok ? await categoryRes.json() : { data: [] }
-  const categoryIds = asRows(categoryJson).map((row) => String(row.id ?? '')).filter(Boolean)
-  const grouped = await Promise.all(categoryIds.map(async (id) => {
-    const res = await fetch(`${API_BASE_URL}/api/categories/${id}/products`, { headers })
-    if (!res.ok) return []
-    const json = await res.json()
-    return asRows(json)
-  }))
+  const read = async (result: PromiseSettledResult<Response>) => {
+    if (result.status !== 'fulfilled' || !result.value.ok) return null
+    try {
+      return await result.value.json()
+    } catch {
+      return null
+    }
+  }
+  const [productJson, groupedJson] = await Promise.all([read(productsRes), read(groupedRes)])
+  if (!productJson && !groupedJson) throw new Error('Products could not be loaded')
 
   const merged = new Map<string, TrendProduct>()
-  const add = (row: Row) => {
+  const add = (row: Row, fallbackCategory = '') => {
     if (!isActive(row)) return
-    const item = trendFrom(row)
+    const item = trendFrom(row, fallbackCategory)
     if (!item) return
     const prev = merged.get(item.id)
     if (!prev) {
@@ -282,52 +132,94 @@ async function loadTrendProducts(): Promise<TrendProduct[]> {
       id: item.id,
       name: prefer(prev.name, item.name),
       category: prefer(prev.category, item.category),
-      imageUrl: prefer(prev.imageUrl, item.imageUrl),
       images: [...new Set([...prev.images, ...item.images])],
       price: prefer(prev.price, item.price),
       compareAt: prefer(prev.compareAt, item.compareAt),
       off: prefer(prev.off, item.off),
-      sale: prefer(prev.sale, item.sale),
     })
   }
 
   for (const row of asRows(productJson)) add(row)
-  for (const row of grouped.flat()) add(row)
-  return [...merged.values()].slice(0, TREND_LIMIT)
+  for (const group of asRows(groupedJson)) {
+    const groupName = textFrom(group, ['category_name', 'name', 'title'])
+    const list = Array.isArray(group.product) ? group.product : Array.isArray(group.products) ? group.products : []
+    for (const item of list) add((item ?? {}) as Row, groupName)
+  }
+
+  return [...merged.values()].slice(0, MAX_ITEMS)
 }
 
-function TrendCard({ product }: { product: TrendProduct }) {
-  const productId = Number(product.id)
-  const [wished, setWished] = useState(false)
-  const accent = namedCategoryTone(product.category)?.solid ?? CLAY_FOREST
+function ReelFrames({ images, alt }: { images: string[]; alt: string }) {
+  const frames = images.filter(Boolean).slice(0, 4)
+  const [index, setIndex] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const frameRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const sync = () => setWished(Number.isFinite(productId) && isWishlisted(productId))
-    sync()
-    window.addEventListener('wishlist:changed', sync)
-    return () => window.removeEventListener('wishlist:changed', sync)
-  }, [productId])
+    const node = frameRef.current
+    if (!node || frames.length < 2) return
+    const watcher = new IntersectionObserver(
+      ([entry]) => setPlaying(entry.isIntersecting),
+      { rootMargin: '120px' },
+    )
+    watcher.observe(node)
+    return () => watcher.disconnect()
+  }, [frames.length])
 
-  const onWish = async (event: MouseEvent<HTMLButtonElement>) => {
+  useEffect(() => {
+    if (!playing || frames.length < 2) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % frames.length)
+    }, REEL_STEP_MS)
+    return () => window.clearInterval(timer)
+  }, [playing, frames.length])
+
+  if (frames.length === 0) return <div className="nf-tr-empty" />
+
+  return (
+    <div className="nf-tr-frames" ref={frameRef}>
+      {frames.map((src, frameIndex) => (
+        <img
+          key={src}
+          src={src}
+          alt={frameIndex === index ? alt : ''}
+          className={frameIndex === index ? 'is-on' : ''}
+          loading={frameIndex === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      ))}
+    </div>
+  )
+}
+
+// ─── One reel ───────────────────────────────────────────────────────────────
+function TrendCard({
+  product,
+  wished,
+  onToggle,
+}: {
+  product: TrendProduct
+  wished: boolean
+  onToggle: (id: number) => void
+}) {
+  const id = Number(product.id)
+  const href = `/product-details/${product.id}`
+  const accent = namedCategoryTone(product.category)?.solid ?? CLAY_FOREST
+
+  const onWish = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
     event.stopPropagation()
-    if (!Number.isFinite(productId)) return
-    try {
-      await toggleWishlist(productId)
-      setWished(isWishlisted(productId))
-    } catch {
-      setWished(isWishlisted(productId))
-    }
+    if (Number.isFinite(id)) onToggle(id)
   }
 
   return (
-    <article className="nf-cats-card" style={{ ['--accent' as string]: accent }}>
-      <div className="nf-cats-photo">
-        {product.sale ? <span className="nf-cats-sale">Sale {product.sale}</span> : null}
+    <article className="nf-tr-card" style={{ ['--accent' as string]: accent } as CSSProperties}>
+      <div className="nf-tr-photo">
         <button
           type="button"
-          className={`nf-cats-wish${wished ? ' is-on' : ''}`}
-          aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
+          className="nf-tr-wish"
+          aria-label={`${wished ? 'Remove' : 'Add'} ${product.name} ${wished ? 'from' : 'to'} wishlist`}
           aria-pressed={wished}
           onClick={onWish}
         >
@@ -335,360 +227,463 @@ function TrendCard({ product }: { product: TrendProduct }) {
             <path
               d="M12 20.5s-6.7-4.2-9.2-8.2C1.2 9.8 2.2 6.4 5.4 5.4c1.8-.6 3.6.1 4.7 1.5L12 8.6l1.9-1.7c1.1-1.4 2.9-2.1 4.7-1.5 3.2 1 4.2 4.4 2.6 6.9-2.5 4-9.2 8.2-9.2 8.2z"
               fill={wished ? '#C7922E' : 'none'}
-              stroke={wished ? '#C7922E' : '#2F4A3A'}
+              stroke={wished ? '#C7922E' : '#F6F3EE'}
               strokeWidth="1.75"
               strokeLinejoin="round"
             />
           </svg>
         </button>
-        <Link to={`/product-details/${product.id}`} className="nf-cats-photo-link" tabIndex={-1} aria-hidden="true">
-          <ProductHoverPhotos images={product.images} alt="" />
+        <Link to={href} className="nf-tr-photo-link" aria-label={product.name}>
+          <ReelFrames images={product.images} alt={product.name} />
+          <span className="nf-tr-shade">
+            {product.category ? <span className="nf-tr-cat">{product.category}</span> : null}
+            <span className="nf-tr-name">{product.name}</span>
+            {product.price ? (
+              <span className="nf-tr-price">
+                {product.price}
+                {product.compareAt ? <span className="nf-tr-mrp">{product.compareAt}</span> : null}
+                {product.off ? <span className="nf-tr-off">{product.off}</span> : null}
+              </span>
+            ) : null}
+          </span>
         </Link>
       </div>
-      <Link to={`/product-details/${product.id}`} className="nf-cats-body" aria-label={product.name}>
-        {product.category ? (
-          <span className="nf-cats-pill" style={{ color: accent }}>
-            {product.category}
-          </span>
-        ) : null}
-        <span className="nf-cats-name">{product.name}</span>
-        {product.price ? (
-          <span className="nf-cats-price">
-            {product.price}
-            {product.compareAt ? <span className="nf-cats-mrp">{product.compareAt}</span> : null}
-            {product.off ? <span className="nf-cats-off">{product.off}</span> : null}
-          </span>
-        ) : null}
-        <span className="nf-cats-btn">View product</span>
-      </Link>
     </article>
   )
 }
 
+function Chevron({ dir }: { dir: 'left' | 'right' }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  )
+}
+
+// ─── Section ────────────────────────────────────────────────────────────────
 export default function TrendsYouMayLike() {
   const [products, setProducts] = useState<TrendProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [canPrev, setCanPrev] = useState(false)
+  const [canNext, setCanNext] = useState(false)
+  const [bar, setBar] = useState({ size: 100, pos: 0 })
+  const [wished, setWished] = useState<Set<number>>(new Set())
+  const rowRef = useRef<HTMLDivElement>(null)
+  const requestId = useRef(0)
 
-  const load = useCallback(() => {
-    let cancelled = false
+  // ── Data ──
+  const load = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError(false)
-    loadTrendProducts()
-      .then((data) => {
-        if (!cancelled) setProducts(data)
-      })
-      .catch((err: unknown) => {
-        console.warn('[TrendsYouMayLike] Products could not be loaded:', err)
-        if (!cancelled) setError(true)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
+    try {
+      const data = await loadTrendProducts()
+      if (id === requestId.current) setProducts(data)
+    } catch (err) {
+      console.warn('[TrendsYouMayLike] Products could not be loaded:', err)
+      if (id === requestId.current) setError(true)
+    } finally {
+      if (id === requestId.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    return load()
+    load()
+    return () => {
+      requestId.current += 1
+    }
   }, [load])
 
+  // ── Wishlist: ek baar load, sab cards ke liye ──
+  const refreshWishlist = useCallback(async () => {
+    try {
+      const list = await getWishlist()
+      setWished(new Set((list?.productIds ?? []).map(Number)))
+    } catch {
+      /* guest user ya API error: hearts khaali rahenge */
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshWishlist()
+    window.addEventListener('wishlist:changed', refreshWishlist)
+    return () => window.removeEventListener('wishlist:changed', refreshWishlist)
+  }, [refreshWishlist])
+
+  const onToggle = useCallback(async (id: number) => {
+    setWished((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    try {
+      const result = await toggleWishlist(id)
+      if (result && Array.isArray(result.productIds)) setWished(new Set(result.productIds.map(Number)))
+    } catch {
+      refreshWishlist() // fail hone par asli state wapas
+    }
+  }, [refreshWishlist])
+
+  // ── Scroll state (arrows + progress bar) ──
+  const syncEnds = useCallback(() => {
+    const row = rowRef.current
+    if (!row) return
+    const max = row.scrollWidth - row.clientWidth
+    setCanPrev(row.scrollLeft > 4)
+    setCanNext(row.scrollLeft < max - 4)
+    if (max > 0) {
+      const size = (row.clientWidth / row.scrollWidth) * 100
+      setBar({ size, pos: (row.scrollLeft / max) * (100 - size) })
+    } else {
+      setBar({ size: 100, pos: 0 })
+    }
+  }, [])
+
+  useEffect(() => {
+    syncEnds()
+    const row = rowRef.current
+    if (!row) return
+    row.addEventListener('scroll', syncEnds, { passive: true })
+    window.addEventListener('resize', syncEnds)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncEnds) : null
+    ro?.observe(row)
+    return () => {
+      row.removeEventListener('scroll', syncEnds)
+      window.removeEventListener('resize', syncEnds)
+      ro?.disconnect()
+    }
+  }, [products, loading, error, syncEnds])
+
+  // One reel every 2 seconds. Pauses while the row is hovered or focused.
+  useEffect(() => {
+    if (loading || error || products.length < 2) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return
+
+    const row = rowRef.current
+    const section = row?.closest('.nf-tr')
+    if (!row || !section) return
+
+    let paused = false
+    const stepOnce = () => {
+      if (paused || document.hidden) return
+      const card = row.querySelector<HTMLElement>('.nf-tr-card')
+      if (!card) return
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 16
+      const step = card.getBoundingClientRect().width + gap
+      const max = row.scrollWidth - row.clientWidth
+      if (max <= 4) return
+      if (row.scrollLeft >= max - 4) row.scrollTo({ left: 0, behavior: 'auto' })
+      else row.scrollBy({ left: step, behavior: 'smooth' })
+    }
+
+    const hold = () => { paused = true }
+    const release = (event: Event) => {
+      const next = event instanceof FocusEvent ? event.relatedTarget : null
+      if (next instanceof Node && section.contains(next)) return
+      paused = false
+    }
+    const onHide = () => { paused = document.hidden }
+
+    section.addEventListener('mouseenter', hold)
+    section.addEventListener('mouseleave', release)
+    section.addEventListener('focusin', hold)
+    section.addEventListener('focusout', release)
+    document.addEventListener('visibilitychange', onHide)
+    const timer = window.setInterval(stepOnce, REEL_STEP_MS)
+    return () => {
+      window.clearInterval(timer)
+      section.removeEventListener('mouseenter', hold)
+      section.removeEventListener('mouseleave', release)
+      section.removeEventListener('focusin', hold)
+      section.removeEventListener('focusout', release)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [products, loading, error])
+
+  // Ek "page" = jitne cards dikh rahe hain unme se 1 kam
+  const move = (direction: -1 | 1) => {
+    const row = rowRef.current
+    const card = row?.querySelector<HTMLElement>('.nf-tr-card')
+    if (!row || !card) return
+    const cardWidth = card.getBoundingClientRect().width
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 16
+    const visible = Math.max(1, Math.floor((row.clientWidth + gap) / (cardWidth + gap)))
+    const step = (cardWidth + gap) * Math.max(1, visible - 1)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollBy({ left: direction * step, behavior: reduce ? 'auto' : 'smooth' })
+  }
+
   return (
-    <section className="nf-cats" aria-labelledby="nf-cats-title">
-      <div className="nf-cats-wrap">
-        <header className="nf-cats-head">
-          <p className="nf-cats-label">OUR PRODUCTS</p>
-          <h2 id="nf-cats-title">Trends you may like</h2>
-          <p className="nf-cats-sub">Eight foods from the shop, four in each row.</p>
+    <section className="nf-tr" aria-labelledby="nf-tr-title">
+      <div className="nf-tr-wrap">
+        <header className="nf-tr-head">
+          <p className="nf-tr-label">OUR PRODUCTS</p>
+          <h2 id="nf-tr-title">Trends you may like</h2>
+          <p className="nf-tr-sub">Short reels from foods in the shop.</p>
         </header>
 
         {loading ? (
-          <div className="nf-cats-grid" aria-hidden="true">
-            {Array.from({ length: TREND_LIMIT }, (_, index) => (
-              <div className="nf-cats-card nf-cats-skel" key={index} />
-            ))}
+          <div role="status" aria-busy="true">
+            <span className="nf-tr-sr">Loading products</span>
+            <div className="nf-tr-row" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div className="nf-tr-card nf-tr-skel" key={i}>
+                  <div className="nf-tr-skel-photo" />
+                  <div className="nf-tr-skel-line" style={{ width: '45%' }} />
+                  <div className="nf-tr-skel-line" style={{ width: '85%' }} />
+                  <div className="nf-tr-skel-line" style={{ width: '35%' }} />
+                </div>
+              ))}
+            </div>
           </div>
         ) : null}
 
         {!loading && error ? (
-          <div className="nf-cats-state" role="alert">
+          <div className="nf-tr-state" role="alert">
             <p>Products could not be loaded</p>
-            <button type="button" className="nf-cats-retry" onClick={load}>Try again</button>
+            <button type="button" className="nf-tr-retry" onClick={load}>Try again</button>
           </div>
         ) : null}
 
-        {!loading && !error ? (
+        {!loading && !error && products.length === 0 ? (
+          <div className="nf-tr-state">
+            <p>New products will be added here soon.</p>
+          </div>
+        ) : null}
+
+        {!loading && !error && products.length > 0 ? (
           <>
-            <div className="nf-cats-grid">
-              {products.map((product) => (
-                <TrendCard key={product.id} product={product} />
-              ))}
+            <div className={`nf-tr-scroller${canPrev ? ' has-prev' : ''}${canNext ? ' has-next' : ''}`}>
+              <button
+                type="button"
+                className="nf-tr-nav nf-tr-nav-prev"
+                aria-label="Previous products"
+                disabled={!canPrev}
+                onClick={() => move(-1)}
+              >
+                <Chevron dir="left" />
+              </button>
+
+              <div
+                className="nf-tr-row"
+                ref={rowRef}
+                role="group"
+                aria-roledescription="carousel"
+                aria-label="Product reels"
+              >
+                {products.map((product) => (
+                  <TrendCard
+                    key={product.id}
+                    product={product}
+                    wished={wished.has(Number(product.id))}
+                    onToggle={onToggle}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="nf-tr-nav nf-tr-nav-next"
+                aria-label="Next products"
+                disabled={!canNext}
+                onClick={() => move(1)}
+              >
+                <Chevron dir="right" />
+              </button>
             </div>
-            <p className="nf-cats-all-wrap">
-              <Link to="/products" className="nf-cats-all">View all products →</Link>
+
+            {bar.size < 99 ? (
+              <div className="nf-tr-progress" aria-hidden="true">
+                <span style={{ width: `${bar.size}%`, left: `${bar.pos}%` }} />
+              </div>
+            ) : null}
+
+            <p className="nf-tr-all-wrap">
+              <Link to="/products" className="nf-tr-all">View all products →</Link>
             </p>
           </>
         ) : null}
       </div>
 
       <style>{`
-        .nf-cats {
+        .nf-tr, .nf-tr * { box-sizing: border-box; }
+        .nf-tr {
+          /* Wide screens show 7 reels, every other desktop shows 6. */
+          --per: 6;
+          --gap: 16px;
+          --nf-tr-fit: cover;
+
           background: #F6F3EE;
           padding: 80px 0;
-          font-family: 'Poppins', system-ui, sans-serif;
+          font-family: var(--font-sans);
         }
-        .nf-cats-wrap {
-          width: min(1100px, calc(100% - 32px));
-          margin: 0 auto;
+        @media (min-width: 1440px) { .nf-tr { --per: 7; } }
+        @media (max-width: 1023px) { .nf-tr { --per: 4.2; } }
+        @media (max-width: 767px)  { .nf-tr { --per: 2.15; } }
+        @media (max-width: 559px)  { .nf-tr { --per: 1.15; --gap: 12px; } }
+
+        .nf-tr-wrap { width: min(1720px, calc(100% - 48px)); margin: 0 auto; }
+        .nf-tr-sr {
+          position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+          overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
         }
-        .nf-cats-head {
-          text-align: center;
-          max-width: 640px;
-          margin: 0 auto 52px;
+
+        /* Heading */
+        .nf-tr-head { text-align: center; max-width: 640px; margin: 0 auto 48px; }
+        .nf-tr-label { margin: 0; color: #6E736F; font-size: 13px; font-weight: 500; letter-spacing: 0.18em; }
+        .nf-tr h2 {
+          margin: 12px 0 0; color: #2F4A3A; font-weight: 600; line-height: 1.25;
+          font-family: var(--font-serif); font-size: clamp(32px, 4vw, 40px);
         }
-        .nf-cats-label {
-          margin: 0;
-          color: #6E736F;
-          font-size: 13px;
-          font-weight: 500;
-          letter-spacing: 0.18em;
+        .nf-tr-sub { margin: 12px 0 0; color: #4A4F4B; font-size: 16px; line-height: 1.7; }
+
+        /* Scroller */
+        .nf-tr-scroller { position: relative; }
+        .nf-tr-scroller::before, .nf-tr-scroller::after {
+          content: ''; position: absolute; top: 0; bottom: 8px; width: 48px; z-index: 2;
+          pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
         }
-        .nf-cats h2 {
-          margin: 12px 0 0;
-          color: #2F4A3A;
-          font-family: 'Playfair Display', Georgia, serif;
-          font-weight: 600;
-          font-size: clamp(32px, 4vw, 40px);
-          line-height: 1.25;
+        .nf-tr-scroller::before { left: 0; background: linear-gradient(to right, #F6F3EE, rgba(246, 243, 238, 0)); }
+        .nf-tr-scroller::after { right: 0; background: linear-gradient(to left, #F6F3EE, rgba(246, 243, 238, 0)); }
+        .nf-tr-scroller.has-prev::before, .nf-tr-scroller.has-next::after { opacity: 1; }
+
+        .nf-tr-row {
+          display: flex; gap: var(--gap); align-items: stretch;
+          overflow-x: auto; overscroll-behavior-x: contain;
+          scroll-snap-type: x proximity; scroll-behavior: smooth; scrollbar-width: none;
+          -webkit-overflow-scrolling: touch; padding: 4px 2px 10px;
         }
-        .nf-cats-sub {
-          margin: 12px 0 0;
-          color: #4A4F4B;
-          font-size: 16px;
-          line-height: 1.7;
+        .nf-tr-row::-webkit-scrollbar { display: none; }
+
+        .nf-tr-nav {
+          position: absolute; top: 50%; z-index: 3; width: 46px; height: 46px; padding: 0;
+          transform: translateY(-50%);
+          display: flex; align-items: center; justify-content: center;
+          border: 0; border-radius: 50%; background: #2F4A3A; color: #F6F3EE; cursor: pointer;
+          box-shadow: 0 8px 18px rgba(47, 74, 58, 0.22);
+          transition: background-color 0.25s ease, opacity 0.25s ease;
         }
-        .nf-cats-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 24px;
-          align-items: stretch;
-        }
-        .nf-cats-card {
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          height: 100%;
-          padding: 0;
-          border: 1px solid rgba(47, 74, 58, 0.14);
-          border-radius: 12px;
-          background: #FFFFFF;
-          box-shadow: 0 8px 22px rgba(47, 74, 58, 0.06);
-          color: inherit;
-          text-decoration: none;
-          overflow: hidden;
+        .nf-tr-nav-prev { left: -10px; }
+        .nf-tr-nav-next { right: -10px; }
+        .nf-tr-nav:hover:not(:disabled) { background: #3C5D49; }
+        .nf-tr-nav:disabled { opacity: 0; pointer-events: none; }
+        .nf-tr-nav:focus-visible { outline: 3px solid #C7922E; outline-offset: 3px; }
+
+        /* Card */
+        .nf-tr-card {
+          position: relative; display: flex; flex-direction: column;
+          flex: 0 0 calc((100% - (var(--per) - 1) * var(--gap)) / var(--per));
+          min-width: 150px; scroll-snap-align: start;
+          border: 1px solid rgba(47, 74, 58, 0.14); border-radius: 12px; background: #FFFFFF;
+          box-shadow: 0 6px 18px rgba(47, 74, 58, 0.06); overflow: hidden;
           transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
         }
-        .nf-cats-card:hover {
-          transform: translateY(-4px);
-          border-color: #2F4A3A;
-          box-shadow: 0 16px 32px rgba(47, 74, 58, 0.12);
+        @media (hover: hover) {
+          .nf-tr-card:hover {
+            transform: translateY(-4px); border-color: var(--accent, #2F4A3A);
+            box-shadow: 0 16px 32px rgba(47, 74, 58, 0.12);
+          }
         }
-        .nf-cats-photo {
-          position: relative;
-          aspect-ratio: 4 / 5;
-          overflow: hidden;
-          background: #F6F3EE;
+
+        .nf-tr-photo { position: relative; aspect-ratio: 9 / 16; overflow: hidden; background: #2F4A3A; }
+        .nf-tr-photo-link { position: absolute; inset: 0; display: block; color: inherit; text-decoration: none; }
+        .nf-tr-frames, .nf-tr-empty { position: absolute; inset: 0; }
+        .nf-tr-frames img {
+          position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+          object-fit: var(--nf-tr-fit); object-position: center; opacity: 0;
+          transition: opacity 0.45s ease;
         }
-        .nf-cats-photo-link {
-          position: absolute;
-          inset: 0;
-          display: block;
-          color: inherit;
-          text-decoration: none;
+        .nf-tr-frames img.is-on { opacity: 1; }
+
+        .nf-tr-wish {
+          position: absolute; top: 10px; right: 10px; z-index: 3; width: 40px; height: 40px; padding: 0;
+          display: flex; align-items: center; justify-content: center;
+          border: 0; border-radius: 50%; background: rgba(47, 74, 58, 0.55); cursor: pointer;
+          box-shadow: 0 2px 8px rgba(47, 74, 58, 0.18);
         }
-        .nf-cats-sale {
-          position: absolute;
-          top: 10px;
-          left: 10px;
-          z-index: 2;
-          padding: 5px 9px;
-          border-radius: 999px;
-          background: #2F4A3A;
-          color: #F6F3EE;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          line-height: 1.2;
-          text-transform: uppercase;
+        .nf-tr-wish:focus-visible, .nf-tr-photo-link:focus-visible { outline: 3px solid #C7922E; outline-offset: 3px; }
+
+        .nf-tr-shade {
+          position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
+          display: flex; flex-direction: column; gap: 6px;
+          padding: 56px 14px 16px;
+          background: linear-gradient(to top, rgba(47, 74, 58, 0.92), rgba(47, 74, 58, 0));
+          pointer-events: none;
         }
-        .nf-cats-wish {
-          position: absolute;
-          top: 10px;
-          right: 10px;
-          z-index: 2;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 36px;
-          height: 36px;
-          padding: 0;
-          border: 0;
-          border-radius: 50%;
-          background: #FFFFFF;
-          box-shadow: 0 2px 8px rgba(47, 74, 58, 0.16);
-          cursor: pointer;
+        .nf-tr-cat {
+          display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+          color: #F6F3EE; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+          line-height: 1.4; text-transform: uppercase;
         }
-        .nf-cats-wish:focus-visible,
-        .nf-cats-body:focus-visible {
-          outline: 3px solid #C7922E;
-          outline-offset: 3px;
+        .nf-tr-cat::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #C7922E); flex-shrink: 0; }
+        .nf-tr-name {
+          display: -webkit-box; overflow: hidden; color: #F6F3EE;
+          font-size: 15px; font-weight: 600; line-height: 1.3;
+          -webkit-box-orient: vertical; -webkit-line-clamp: 2;
         }
-        .nf-cats-photo img {
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          object-position: center;
+        .nf-tr-price {
+          display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+          color: #F6F3EE; font-size: 16px; font-weight: 700;
         }
-        .nf-cats-body {
-          display: flex;
-          flex-direction: column;
-          flex: 1;
-          gap: 8px;
-          padding: 14px 14px 16px;
-          color: inherit;
-          text-decoration: none;
+        .nf-tr-mrp { color: rgba(246, 243, 238, 0.72); font-size: 12px; font-weight: 500; text-decoration: line-through; }
+        .nf-tr-off { color: #C7922E; font-size: 12px; font-weight: 600; }
+
+        /* Progress bar */
+        .nf-tr-progress {
+          position: relative; width: min(240px, 60%); height: 4px; margin: 14px auto 0;
+          border-radius: 4px; background: rgba(47, 74, 58, 0.14); overflow: hidden;
         }
-        .nf-cats-pill {
-          align-self: flex-start;
-          color: #6E736F;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 0.04em;
-          line-height: 1.4;
-          text-transform: uppercase;
+        .nf-tr-progress span {
+          position: absolute; top: 0; bottom: 0; border-radius: 4px; background: #2F4A3A;
+          transition: left 0.12s linear;
         }
-        .nf-cats-name {
-          display: block;
-          min-height: 2.6em;
-          color: #2F4A3A;
-          font-size: 15px;
-          font-weight: 600;
-          line-height: 1.3;
+
+        .nf-tr-all-wrap { margin: 24px 0 0; text-align: center; }
+        .nf-tr-all {
+          display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px;
+          color: #2F4A3A; font-size: 16px; font-weight: 500; text-decoration: none;
         }
-        .nf-cats-price {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: baseline;
-          gap: 8px;
-          margin-top: auto;
-          color: #2F4A3A;
-          font-size: 16px;
-          font-weight: 700;
+        .nf-tr-all:hover { text-decoration: underline; text-underline-offset: 4px; }
+        .nf-tr-all:focus-visible { outline: 3px solid #C7922E; outline-offset: 3px; border-radius: 8px; }
+
+        /* States */
+        .nf-tr-state {
+          min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 16px; text-align: center; color: #4A4F4B; font-size: 16px;
         }
-        .nf-cats-mrp {
-          color: #6E736F;
-          font-size: 13px;
-          font-weight: 500;
-          text-decoration: line-through;
+        .nf-tr-state p { margin: 0; }
+        .nf-tr-retry {
+          min-height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: #2F4A3A;
+          color: #F6F3EE; font: 500 16px var(--font-sans); cursor: pointer;
+          transition: background-color 0.25s ease;
         }
-        .nf-cats-off {
-          color: #5A4634;
-          font-size: 12px;
-          font-weight: 600;
-        }
-        .nf-cats-btn {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 44px;
-          margin-top: 4px;
-          border-radius: 12px;
-          background: #2F4A3A;
-          color: #F6F3EE;
-          font-size: 14px;
-          font-weight: 600;
-          letter-spacing: 0.02em;
-        }
-        .nf-cats-desc {
-          display: -webkit-box;
-          margin-top: 8px;
-          overflow: hidden;
-          color: #4A4F4B;
-          font-size: 15px;
-          line-height: 1.6;
-          -webkit-box-orient: vertical;
-          -webkit-line-clamp: 2;
-        }
-        .nf-cats-go {
-          display: inline-block;
-          margin-top: auto;
-          padding-top: 14px;
-          color: #2F4A3A;
-          font-size: 16px;
-          font-weight: 500;
-        }
-        .nf-cats-all-wrap { margin: 28px 0 0; text-align: center; }
-        .nf-cats-all {
-          display: inline-flex;
-          align-items: center;
-          min-height: 44px;
-          color: #2F4A3A;
-          font-size: 16px;
-          font-weight: 500;
-          text-decoration: none;
-        }
-        .nf-cats-all:hover { text-decoration: underline; text-underline-offset: 4px; }
-        .nf-cats-all:focus-visible {
-          outline: 3px solid #C7922E;
-          outline-offset: 3px;
-          border-radius: 8px;
-        }
-        .nf-cats-state {
-          min-height: 180px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 16px;
-          text-align: center;
-          color: #4A4F4B;
-          font-size: 16px;
-        }
-        .nf-cats-retry {
-          min-height: 44px;
-          padding: 0 22px;
-          border: 0;
-          border-radius: 12px;
-          background: #2F4A3A;
-          color: #F6F3EE;
-          font: 500 16px 'Poppins', system-ui, sans-serif;
-          cursor: pointer;
-        }
-        .nf-cats-retry:focus-visible {
-          outline: 3px solid #C7922E;
-          outline-offset: 3px;
-        }
-        .nf-cats-skel {
-          min-height: 320px;
-          background: #E6E3DE;
-          box-shadow: none;
-        }
-        @media (max-width: 700px) {
-          .nf-cats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
+        .nf-tr-retry:hover { background: #3C5D49; }
+        .nf-tr-retry:focus-visible { outline: 3px solid #C7922E; outline-offset: 3px; }
+
+        .nf-tr-skel { padding-bottom: 16px; gap: 10px; box-shadow: none; }
+        .nf-tr-skel-photo { aspect-ratio: 9 / 16; background: #E9E5DD; animation: nfTrPulse 1.4s ease-in-out infinite; }
+        .nf-tr-skel-line { height: 14px; margin: 0 14px; border-radius: 6px; background: #E9E5DD; animation: nfTrPulse 1.4s ease-in-out infinite; }
+        @keyframes nfTrPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+        /* Mobile: arrows nahi, swipe */
         @media (max-width: 767px) {
-          .nf-cats { padding: 48px 0; }
-          .nf-cats-head { margin-bottom: 36px; }
-          .nf-cats-desc, .nf-cats-go { display: none; }
-        }
-        @media (max-width: 359px) {
-          .nf-cats-grid { grid-template-columns: 1fr; }
+          .nf-tr { padding: 48px 0; }
+          .nf-tr-wrap { width: min(1720px, calc(100% - 32px)); }
+          .nf-tr-head { margin-bottom: 32px; }
+          .nf-tr-nav { display: none; }
+          .nf-tr-shade { padding: 48px 12px 14px; }
+          .nf-tr-name { font-size: 14px; }
+          .nf-tr-price { font-size: 15px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .nf-cats-card, .nf-cats-photo img { transition: none; }
-          .nf-cats-card:hover { transform: none; }
+          .nf-tr-card, .nf-tr-nav, .nf-tr-retry, .nf-tr-frames img { transition: none; }
+          .nf-tr-row { scroll-behavior: auto; }
+          .nf-tr-skel-photo, .nf-tr-skel-line { animation: none; }
+          .nf-tr-progress span { transition: none; }
         }
       `}</style>
     </section>

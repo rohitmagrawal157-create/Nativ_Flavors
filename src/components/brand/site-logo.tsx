@@ -1,29 +1,13 @@
-import brandLogo from '@/assets/img/Native Flavour Logo-01.png'
+import brandLogo from '@/assets/img/Native Flavour Logo-02.png'
 
 export default function SiteLogo({ size = 48 }: { size?: number }) {
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: size,
-        height: size,
-        borderRadius: 8,
-        background: '#FFFFFF',
-        border: '1px solid rgba(47,74,58,0.22)',
-        flexShrink: 0,
-        overflow: 'hidden',
-        padding: 4,
-      }}
-    >
-      <img
-        src={brandLogo}
-        alt="Native Flavours"
-        width={size}
-        height={size}
-        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-      />
-    </span>
+    <img
+      src={brandLogo}
+      alt="Native Flavours"
+      width={size}
+      height={size}
+      style={{ width: size, height: size, objectFit: 'contain', display: 'block', flexShrink: 0, background: 'transparent' }}
+    />
   )
 }

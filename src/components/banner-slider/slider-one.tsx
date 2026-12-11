@@ -79,17 +79,19 @@ async function loadSlides(): Promise<Slide[]> {
 const focusRing =
   'focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-turmeric'
 
-const frameWidth = 'mx-auto w-[min(1560px,calc(100%-1rem))]'
+const frameWidth = 'w-full'
 
-function BannerArt({ slide }: { slide: Slide }) {
+function BannerArt({ slide, priority }: { slide: Slide; priority: boolean }) {
   return (
     <picture className="block h-full w-full">
       <source media="(max-width: 767px)" srcSet={slide.mobileUrl} />
       <img
-        className="block h-full w-full max-w-none object-contain object-center"
+        className="nf-hero-art block h-full w-full max-w-none object-contain object-center md:object-cover"
         src={slide.imageUrl || slide.mobileUrl}
         alt=""
         decoding="async"
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'low'}
       />
     </picture>
   )
@@ -173,11 +175,11 @@ export default function SliderOne() {
   }
 
   const noteClass = `${frameWidth} flex min-h-[180px] flex-col items-center justify-center gap-4 rounded-[22px] px-5 py-8 text-center text-ink`
-  const frameShape = `${frameWidth} relative aspect-[2400/818] overflow-hidden rounded-[22px] bg-milk touch-pan-y md:rounded-[28px]`
+  const frameShape = `${frameWidth} relative aspect-[1600/545] overflow-hidden rounded-t-none rounded-b-[22px] bg-milk touch-pan-y md:aspect-[2400/818] md:rounded-b-[28px]`
 
   return (
     <section
-      className="nf-hero w-full bg-milk pt-4! pb-2! font-sans md:pt-6! md:pb-3!"
+      className="nf-hero w-full bg-milk pt-0! pb-2! font-sans md:pb-3!"
       aria-roledescription="carousel"
       aria-label="Featured"
     >
@@ -230,9 +232,11 @@ export default function SliderOne() {
                 aria-hidden={!active}
               >
                 <Label className="sr-only">{slide.title || 'Featured'}</Label>
-                <BannerLink slide={slide}>
-                  <BannerArt slide={slide} />
-                </BannerLink>
+                {active || slideIndex === (index + 1) % count ? (
+                  <BannerLink slide={slide}>
+                    <BannerArt slide={slide} priority={active} />
+                  </BannerLink>
+                ) : null}
               </div>
             )
           })}
@@ -241,7 +245,7 @@ export default function SliderOne() {
             <>
               <button
                 type="button"
-                className={`absolute top-1/2 left-3 z-[2] grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-button border-0 bg-milk/92 p-0 text-forest ${focusRing}`}
+                className={`absolute top-1/2 left-2 z-[2] grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-button border-0 bg-milk/92 p-0 text-forest md:left-3 md:size-11 ${focusRing}`}
                 aria-label="Previous banner"
                 onClick={() => go(-1)}
               >
@@ -251,7 +255,7 @@ export default function SliderOne() {
               </button>
               <button
                 type="button"
-                className={`absolute top-1/2 right-3 z-[2] grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-button border-0 bg-milk/92 p-0 text-forest ${focusRing}`}
+                className={`absolute top-1/2 right-2 z-[2] grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-button border-0 bg-milk/92 p-0 text-forest md:right-3 md:size-11 ${focusRing}`}
                 aria-label="Next banner"
                 onClick={() => go(1)}
               >

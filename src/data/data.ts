@@ -1,97 +1,88 @@
-import ct1 from '../assets/img/home-v1/pdct-cgry-01.jpg'
-import ct2 from '../assets/img/home-v1/pdct-cgry-02.jpg'
-import ct3 from '../assets/img/home-v1/pdct-cgry-03.jpg'
+import { blankPhoto } from '@/lib/blank-photo'
+const ct1 = blankPhoto
+const ct2 = blankPhoto
+const ct3 = blankPhoto
+const shop1 = blankPhoto
+const shop2 = blankPhoto
+const shop5 = blankPhoto
+const shop6 = blankPhoto
+const shop7 = blankPhoto
+const shop8 = blankPhoto
+const shop9 = blankPhoto
+const shop10 = blankPhoto
+const fea1 = blankPhoto
+const fea2 = blankPhoto
+const fea3 = blankPhoto
+const fea4 = blankPhoto
+const fea5 = blankPhoto
+const blog1 = blankPhoto
+const blog2 = blankPhoto
+const blog3 = blankPhoto
+const blog4 = blankPhoto
+const blog5 = blankPhoto
+const blog6 = blankPhoto
+const blog7 = blankPhoto
+const blog8 = blankPhoto
+const blog01 = blankPhoto
+const blog02 = blankPhoto
+const blog03 = blankPhoto
+const partner1 = blankPhoto
+const partner2 = blankPhoto
+const partner3 = blankPhoto
+const partner4 = blankPhoto
+const partner5 = blankPhoto
+const partner6 = blankPhoto
+const partner7 = blankPhoto
+const partner8 = blankPhoto
+const partner9 = blankPhoto
+const partner10 = blankPhoto
+const partner11 = blankPhoto
+const partner12 = blankPhoto
+const partner13 = blankPhoto
+const partner14 = blankPhoto
+const partner15 = blankPhoto
+const partner01 = blankPhoto
+const partner02 = blankPhoto
+const partner03 = blankPhoto
+const partner04 = blankPhoto
+const partner05 = blankPhoto
+const partner06 = blankPhoto
+const partner07 = blankPhoto
+const partner08 = blankPhoto
+const partner09 = blankPhoto
+const partner010 = blankPhoto
+const partner011 = blankPhoto
+const partner012 = blankPhoto
+const partner013 = blankPhoto
+const partner014 = blankPhoto
+const partner015 = blankPhoto
+const product1 = blankPhoto
+const product2 = blankPhoto
+const product3 = blankPhoto
+const product4 = blankPhoto
+const team2 = blankPhoto
+const team3 = blankPhoto
+const team01 = blankPhoto
+const team02 = blankPhoto
+const team03 = blankPhoto
+const team04 = blankPhoto
+const team05 = blankPhoto
+const team06 = blankPhoto
+const cart1 = blankPhoto
+const cart2 = blankPhoto
+const cart3 = blankPhoto
+const cart4 = blankPhoto
+const cart5 = blankPhoto
+const shop01 = blankPhoto
+const shop02 = blankPhoto
+const shop03 = blankPhoto
+const shop04 = blankPhoto
+const shop05 = blankPhoto
+const shop06 = blankPhoto
+const shop07 = blankPhoto
+const shop08 = blankPhoto
+const shop09 = blankPhoto
 
-import shop1 from '../assets/img/gallery/shop-01/shop-01.jpg'
-import shop2 from '../assets/img/gallery/shop-01/shop-02.jpg'
-import shop5 from '../assets/img/gallery/shop-01/shop-05.jpg'
-import shop6 from '../assets/img/gallery/shop-01/shop-06.jpg'
-import shop7 from '../assets/img/gallery/shop-01/shop-07.jpg'
-import shop8 from '../assets/img/gallery/shop-01/shop-08.jpg'
-import shop9 from '../assets/img/gallery/shop-01/shop-09.jpg'
-import shop10 from '../assets/img/gallery/shop-01/shop-10.jpg'
-
-import fea1 from '../assets/img/png/fea-1.png'
-import fea2 from '../assets/img/png/fea-2.png'
-import fea3 from '../assets/img/png/fea-3.png'
-import fea4 from '../assets/img/png/fea-4.png'
-import fea5 from '../assets/img/svg/fea-5.svg'
-
-import blog1 from '../assets/img/shortcode/blog/blog-22.jpg'
-import blog2 from '../assets/img/shortcode/blog/blog-23.jpg'
-import blog3 from '../assets/img/shortcode/blog/blog-24.jpg'
-import blog4 from '../assets/img/shortcode/blog/blog-25.jpg'
-import blog5 from '../assets/img/shortcode/blog/blog-26.jpg'
-import blog6 from '../assets/img/shortcode/blog/blog-27.jpg'
-import blog7 from '../assets/img/shortcode/blog/blog-28.jpg'
-import blog8 from '../assets/img/shortcode/blog/blog-29.jpg'
-
-import blog01 from '../assets/img/home-v2/blog-01.jpg'
-import blog02 from '../assets/img/home-v2/blog-02.jpg'
-import blog03 from '../assets/img/home-v2/blog-03.jpg'
-
-import partner1 from '../assets/img/partner/partner-1.svg'
-import partner2 from '../assets/img/partner/partner-2.svg'
-import partner3 from '../assets/img/partner/partner-3.svg'
-import partner4 from '../assets/img/partner/partner-4.svg'
-import partner5 from '../assets/img/partner/partner-5.svg'
-import partner6 from '../assets/img/partner/partner-6.svg'
-import partner7 from '../assets/img/partner/partner-7.svg'
-import partner8 from '../assets/img/partner/partner-8.svg'
-import partner9 from '../assets/img/partner/partner-9.svg'
-import partner10 from '../assets/img/partner/partner-10.svg'
-import partner11 from '../assets/img/partner/partner-11.svg'
-import partner12 from '../assets/img/partner/partner-12.svg'
-import partner13 from '../assets/img/partner/partner-13.svg'
-import partner14 from '../assets/img/partner/partner-14.svg'
-import partner15 from '../assets/img/partner/partner-15.svg'
-
-import partner01 from '../assets/img/partner/partner-light-1.svg'
-import partner02 from '../assets/img/partner/partner-light-2.svg'
-import partner03 from '../assets/img/partner/partner-light-3.svg'
-import partner04 from '../assets/img/partner/partner-light-4.svg'
-import partner05 from '../assets/img/partner/partner-light-5.svg'
-import partner06 from '../assets/img/partner/partner-light-6.svg'
-import partner07 from '../assets/img/partner/partner-light-7.svg'
-import partner08 from '../assets/img/partner/partner-light-8.svg'
-import partner09 from '../assets/img/partner/partner-light-9.svg'
-import partner010 from '../assets/img/partner/partner-light-10.svg'
-import partner011 from '../assets/img/partner/partner-light-11.svg'
-import partner012 from '../assets/img/partner/partner-light-12.svg'
-import partner013 from '../assets/img/partner/partner-light-13.svg'
-import partner014 from '../assets/img/partner/partner-light-14.svg'
-import partner015 from '../assets/img/partner/partner-light-15.svg'
-
-import product1 from '../assets/img/home-v2/product/pdct-01.jpg'
-import product2 from '../assets/img/home-v2/product/pdct-02.jpg'
-import product3 from '../assets/img/home-v2/product/pdct-03.jpg'
-import product4 from '../assets/img/home-v2/product/pdct-04.jpg'
-
-import team2 from '../assets/img/testimonial/tmnl-02.jpg'
-import team3 from '../assets/img/testimonial/tmnl-03.jpg'
-
-import team01 from '../assets/img/team/team-01.jpg'
-import team02 from '../assets/img/team/team-02.jpg'
-import team03 from '../assets/img/team/team-03.jpg'
-import team04 from '../assets/img/team/team-04.jpg'
-import team05 from '../assets/img/team/team-05.jpg'
-import team06 from '../assets/img/team/team-06.jpg'
-
-import cart1 from '../assets/img/gallery/cart/cart-01.jpg'
-import cart2 from '../assets/img/gallery/cart/cart-02.jpg'
-import cart3 from '../assets/img/gallery/cart/cart-03.jpg'
-import cart4 from '../assets/img/gallery/cart/cart-04.jpg'
-import cart5 from '../assets/img/gallery/cart/cart-05.jpg'
-
-import shop01 from '../assets/img/gallery/shop-04/shop-01.jpg'
-import shop02 from '../assets/img/gallery/shop-04/shop-02.jpg'
-import shop03 from '../assets/img/gallery/shop-04/shop-03.jpg'
-import shop04 from '../assets/img/gallery/shop-04/shop-04.jpg'
-import shop05 from '../assets/img/gallery/shop-04/shop-05.jpg'
-import shop06 from '../assets/img/gallery/shop-04/shop-06.jpg'
-import shop07 from '../assets/img/gallery/shop-04/shop-07.jpg'
-import shop08 from '../assets/img/gallery/shop-04/shop-08.jpg'
-import shop09 from '../assets/img/gallery/shop-04/shop-09.jpg'
 
 export const categoryOne = [
     {
@@ -213,8 +204,6 @@ export const productList = [
         name:'White Minimal Chair'
     },
 ]
-
-
 
 export const featureOne = [
     {

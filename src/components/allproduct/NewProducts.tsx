@@ -1,101 +1,109 @@
-// @ts-nocheck
 'use client'
 
+import { useCallback, useEffect, useState } from 'react'
+import { LuHeart } from 'react-icons/lu'
 import { API_BASE_URL } from '@/lib/env'
+import { Link } from '@/lib/router'
+import { addToCart } from '@/api/cart.api'
+import { isWishlisted, toggleWishlist } from '@/api/wishlist.api'
+import { blankPhoto } from '@/lib/blank-photo'
+const placeholderImg = blankPhoto
 
-// src/components/home/NewProducts.tsx
-// ══════════════════════════════════════════════════════════════════════
-//  NEW PRODUCTS SECTION — matches screenshot exactly
-//
-//  ✦ Fetches from real API: GET /api/products
-//  ✦ Shows 4 random products (reshuffled on mount)
-//  ✦ Uses LayoutOne card component (existing, unchanged)
-//  ✦ Gradient "New Products" heading (pink→orange)
-//  ✦ Subtitle text below heading
-//  ✦ 4-col desktop grid → 2-col tablet → 1-col mobile
-//  ✦ "All Products" gradient CTA button → /shop-v1
-//  ✦ AOS fade-up animations
-//  ✦ Skeleton loaders while fetching
-//  ✦ Maps API shape → LayoutOne Item interface correctly
-// ══════════════════════════════════════════════════════════════════════
-
-import { useEffect, useState, useCallback } from 'react'
-import { Link }                             from '@/lib/router'
-import LayoutOne                            from '../product/layout-one'
-
-// ─── Constants ────────────────────────────────────────────────────────────────
 const API_URL = `${API_BASE_URL}/api/products`
 
-// Brand gradient (matches rest of site)
-const BRAND_GRAD = 'linear-gradient(135deg,#1E3328 0%,#2F4A3A 55%,#4E6B58 100%)'
+type ApiProduct = Record<string, unknown>
 
-// Gradient text style (for heading)
-const GRAD_TXT: React.CSSProperties = {
-  background: BRAND_GRAD,
-  WebkitBackgroundClip: 'text',
-  WebkitTextFillColor: 'transparent',
-  backgroundClip: 'text',
-  color: 'transparent',
+type Listing = {
+  id: number
+  name: string
+  category: string
+  price: number
+  mrp: number | null
+  discount: number | null
+  image: string
+  weight: string
+  features: string[]
 }
 
-// ─── API shape ───────────────────────────────────────────────────────────────
-interface ApiProduct {
-  product_id?:         number
-  id?:                 number
-  name:                string
-  category?:           string
-  price?:              string
-  product_price?:      string
-  original_price?:     string
-  mrp?:                string
-  discount_percentage?: number | string | null
-  images?:             string[]
-  image_url?:          string
-  image?:              string
-  average_rating?:     number
-}
-
-// ─── Map API product → LayoutOne Item ────────────────────────────────────────
-// LayoutOne expects: { id, image, tag, price, name, rating?, originalPrice?, discount? }
-function toItem(p: ApiProduct) {
-  const id = Number(p.product_id ?? p.id)
-  const name = String(p.name ?? '').trim()
-  if (!Number.isFinite(id) || !name) return null
-  const priceRaw = p.price ?? p.product_price ?? '0'
-  const origRaw = p.original_price ?? p.mrp ?? ''
-  const price = parseFloat(priceRaw) || 0
-  const origP = parseFloat(origRaw) || 0
-  const disc = origP > price && price > 0
-    ? Math.round(((origP - price) / origP) * 100)
-    : (Number(p.discount_percentage) || 0)
-  const images = Array.isArray(p.images) ? p.images : []
-
-  let tag = 'New'
-  if (disc >= 30) tag = 'Hot Sale'
-  else if (disc >= 10) tag = 'Sale'
-  else if (disc > 0) tag = '10% OFF'
-
-  return {
-    id,
-    image: images[0] || p.image_url || p.image || '',
-    images: images.length ? images : [p.image_url || p.image || ''].filter(Boolean),
-    tag,
-    price: String(priceRaw),
-    name,
-    rating: p.average_rating || 4,
-    originalPrice: origP > price ? String(origRaw) : undefined,
-    discount: disc > 0 ? disc : undefined,
+function rowsFrom(json: unknown): ApiProduct[] {
+  if (json && typeof json === 'object' && Array.isArray((json as { data?: unknown }).data)) {
+    return (json as { data: ApiProduct[] }).data
   }
-}
-
-function rowsFrom(json: any): ApiProduct[] {
-  if (Array.isArray(json?.data)) return json.data
-  if (Array.isArray(json)) return json
+  if (Array.isArray(json)) return json as ApiProduct[]
   return []
 }
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function plain(value: unknown) {
+  return String(value ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function money(value: unknown) {
+  const num = typeof value === 'number' ? value : parseFloat(String(value ?? '').replace(/[^0-9.]/g, ''))
+  return Number.isFinite(num) ? num : 0
+}
+
+function rupee(value: number) {
+  return '₹' + Math.round(value).toLocaleString('en-IN')
+}
+
+function packLabel(details: string, name: string) {
+  const net = details.match(/net\s*weight\s*:\s*([^•\n]+)/i)
+  let source = net ? net[1].split('(')[0] : ''
+  if (!source) {
+    const named = [...name.matchAll(/(\d+(?:\.\d+)?)\s*(kg|gm|g|ml|l)\b/gi)]
+    if (named.length === 1) source = named[0][0]
+  }
+  const labels: string[] = []
+  for (const match of source.matchAll(/(\d+(?:\.\d+)?)\s*(kg|gm|g|ml|l)\b/gi)) {
+    const unit = match[2].toLowerCase() === 'gm' ? 'g' : match[2].toLowerCase()
+    const label = `${Number(match[1])}${unit}`
+    if (!labels.includes(label)) labels.push(label)
+  }
+  return labels.join(' / ')
+}
+
+function featuresFrom(value: string) {
+  return value
+    .split(/•|·|\n/)
+    .map((part) => part.replace(/^[-–]\s*/, '').trim())
+    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem)$/i.test(part))
+    .slice(0, 2)
+}
+
+function toListing(row: ApiProduct): Listing | null {
+  const id = Number(row.product_id ?? row.id)
+  const name = plain(row.name)
+  if (!Number.isFinite(id) || id <= 0 || !name) return null
+
+  const price = money(row.price ?? row.product_price)
+  const mrpRaw = money(row.original_price ?? row.mrp)
+  const mrp = mrpRaw > price && price > 0 ? mrpRaw : null
+  const discount = mrp ? Math.round(((mrp - price) / mrp) * 100) : null
+  const images = Array.isArray(row.images) ? row.images.map((item) => plain(item)).filter(Boolean) : []
+  const image = images[0] || plain(row.image_url || row.image)
+
+  return {
+    id,
+    name,
+    category: plain(row.category ?? row.category_name),
+    price,
+    mrp,
+    discount: discount && discount > 0 ? discount : null,
+    image,
+    weight: packLabel(plain(row.details), name),
+    features: featuresFrom(plain(row.features)),
+  }
 }
 
 async function fetchProductList(): Promise<ApiProduct[]> {
@@ -107,7 +115,7 @@ async function fetchProductList(): Promise<ApiProduct[]> {
       if (res.ok) {
         const json = await res.json()
         const list = rowsFrom(json)
-        if (list.length || json?.status !== false) return list
+        if (list.length || (json as { status?: boolean })?.status !== false) return list
       }
     } catch {
       // The shop list sometimes drops the connection. Try again, then the category lists.
@@ -122,8 +130,7 @@ async function fetchProductList(): Promise<ApiProduct[]> {
   const groups = await Promise.all(ids.map(async (id) => {
     const res = await fetch(`${API_BASE_URL}/api/categories/${id}/products`, { headers })
     if (!res.ok) return []
-    const json = await res.json()
-    return rowsFrom(json)
+    return rowsFrom(await res.json())
   }))
 
   const seen = new Set<number>()
@@ -137,67 +144,138 @@ async function fetchProductList(): Promise<ApiProduct[]> {
   return merged
 }
 
-// ─── Pick N random items ──────────────────────────────────────────────────────
-function pickRandom<T>(arr: T[], n: number): T[] {
-  return [...arr].sort(() => Math.random() - 0.5).slice(0, n)
+function SkeletonCard() {
+  return <div className="min-h-[360px] animate-pulse rounded-2xl border border-[#E6E2DA] bg-[#E9E5DD]" aria-hidden="true" />
 }
 
-// ─── Skeleton card (matches LayoutOne dimensions) ─────────────────────────────
-function SkeletonCard() {
+function ProductCard({ item, eager }: { item: Listing; eager?: boolean }) {
+  const [wished, setWished] = useState(false)
+  const [busy, setBusy] = useState<null | 'cart' | 'wish'>(null)
+  const [note, setNote] = useState('')
+  const [photo, setPhoto] = useState(item.image || placeholderImg)
+
+  useEffect(() => {
+    const sync = () => setWished(isWishlisted(item.id))
+    sync()
+    window.addEventListener('wishlist:changed', sync)
+    return () => window.removeEventListener('wishlist:changed', sync)
+  }, [item.id])
+
+  const save = async () => {
+    if (busy) return
+    setBusy('wish')
+    try {
+      const next = await toggleWishlist(item.id)
+      setWished(next.productIds.includes(item.id))
+    } catch {
+      setNote('Could not update wishlist')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const add = async () => {
+    if (busy) return
+    setBusy('cart')
+    setNote('')
+    try {
+      await addToCart(item.id, 1)
+      setNote('Added to cart')
+    } catch {
+      setNote('Could not add to cart')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
-    <div style={{
-      background: '#fff', border: '1px solid #EBEBF0', borderRadius: 8,
-      overflow: 'hidden', display: 'flex', flexDirection: 'column',
-    }}>
-      {/* Image placeholder */}
-      <div style={{
-        aspectRatio: '1/1',
-        background: 'linear-gradient(90deg,#f3f4f6 25%,#e9eaec 50%,#f3f4f6 75%)',
-        backgroundSize: '300% 100%',
-        animation: 'npShim 1.5s infinite linear',
-      }} />
-      {/* Info placeholder */}
-      <div style={{ padding: '12px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ height: 14, width: '85%', borderRadius: 4, background: 'linear-gradient(90deg,#f3f4f6 25%,#e9eaec 50%,#f3f4f6 75%)', backgroundSize:'300% 100%', animation:'npShim 1.5s infinite linear' }} />
-        <div style={{ height: 12, width: '60%', borderRadius: 4, background: 'linear-gradient(90deg,#f3f4f6 25%,#e9eaec 50%,#f3f4f6 75%)', backgroundSize:'300% 100%', animation:'npShim 1.5s infinite linear' }} />
-        <div style={{ height: 17, width: '45%', borderRadius: 4, background: 'linear-gradient(90deg,#f3f4f6 25%,#e9eaec 50%,#f3f4f6 75%)', backgroundSize:'300% 100%', animation:'npShim 1.5s infinite linear' }} />
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E6E2DA] bg-white">
+      <div className="relative m-0 aspect-[1/1.08] w-full shrink-0 overflow-hidden bg-[#F3F0EA] p-0 max-[640px]:aspect-square">
+        {item.discount ? (
+          <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-[#E5F2E8] px-2 py-1 text-xs font-semibold text-forest">{item.discount}% off</span>
+        ) : null}
+        <Link to={`/product-details/${item.id}`} className="absolute inset-0 m-0 block p-0" aria-label={item.name}>
+          <img
+            src={photo}
+            alt=""
+            width={480}
+            height={520}
+            className="absolute inset-0 m-0 block h-full w-full max-w-none border-0 p-0 object-cover object-center"
+            style={{ width: '100%', height: '100%', maxWidth: 'none', margin: 0, padding: 0, objectFit: 'cover' }}
+            decoding="async"
+            loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : 'low'}
+            onError={() => setPhoto(placeholderImg)}
+          />
+        </Link>
+        <button
+          type="button"
+          className="absolute top-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E0D8] bg-white text-forest focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric disabled:cursor-wait disabled:opacity-60"
+          aria-label={wished ? `Remove ${item.name} from wishlist` : `Save ${item.name} to wishlist`}
+          aria-pressed={wished}
+          disabled={busy === 'wish'}
+          onClick={save}
+        >
+          <LuHeart size={16} strokeWidth={1.75} fill={wished ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
       </div>
-    </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1 px-3 pt-3 pb-2.5 max-[640px]:px-2.5 max-[640px]:pt-2.5">
+        <h3 className="m-0 h-[2.5em] text-[15px] font-semibold leading-tight text-[#243028] line-clamp-2 max-[640px]:h-[2.6em] max-[640px]:text-[13px]">
+          <Link to={`/product-details/${item.id}`} className="text-inherit no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric">{item.name}</Link>
+        </h3>
+        <ul className="m-0 flex h-[2.5em] list-none flex-col gap-px p-0 max-[640px]:hidden" aria-label={item.features.length ? 'Features' : undefined}>
+          {item.features.map((feature) => (
+            <li key={feature} className="relative truncate pl-3 text-xs leading-snug text-ink before:absolute before:top-[0.45em] before:left-0 before:h-[5px] before:w-[5px] before:rounded-full before:bg-forest before:content-['']">
+              {feature}
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 mt-0.5 flex h-7 items-baseline gap-2 max-[640px]:gap-1.5">
+          <span className="text-[22px] font-bold tracking-tight text-forest max-[640px]:text-lg">{item.price > 0 ? rupee(item.price) : 'Price on request'}</span>
+          {item.mrp ? <span className="text-sm font-medium text-stone line-through max-[640px]:text-xs">{rupee(item.mrp)}</span> : null}
+        </p>
+        <div className="mt-auto flex h-11 flex-row items-center gap-2 max-[640px]:h-auto max-[640px]:flex-col max-[640px]:gap-1.5">
+          {item.weight ? <span className="flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] border border-[#E4E0D8] bg-white px-2 text-center text-sm font-medium text-forest max-[640px]:h-8 max-[640px]:w-full max-[640px]:flex-none max-[640px]:text-xs">{item.weight}</span> : null}
+          <button
+            type="button"
+            className="h-11 min-w-[88px] w-auto shrink-0 rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10 max-[640px]:w-full max-[640px]:min-w-0"
+            style={{
+              backgroundColor: '#2F4A3A',
+              color: '#F6F3EE',
+              fontWeight: 600,
+              padding: '0 16px',
+              cursor: busy === 'cart' ? 'wait' : 'pointer',
+              opacity: busy === 'cart' ? 0.7 : 1,
+            }}
+            disabled={busy === 'cart'}
+            onClick={add}
+            aria-label={`Add ${item.name} to cart`}
+          >
+            {note === 'Added to cart' ? 'Added' : 'Add'}
+          </button>
+        </div>
+        {note && note !== 'Added to cart' ? <p className="m-0 text-xs text-husk">{note}</p> : null}
+      </div>
+    </article>
   )
 }
 
-// Inject shimmer keyframe once
-let _npCssInjected = false
-function ensureNPStyles() {
-  if (_npCssInjected || typeof document === 'undefined') return
-  const s = document.createElement('style')
-  s.id = 'np-section-styles'
-  s.textContent = `
-    @keyframes npShim { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-  `
-  document.head.appendChild(s)
-  _npCssInjected = true
-}
-
-// ─── Main Export ──────────────────────────────────────────────────────────────
 export default function NewProducts() {
-  const [items,   setItems]   = useState<ReturnType<typeof toItem>[]>([])
+  const [items, setItems] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
-  const [error,   setError]   = useState<string | null>(null)
-
-  useEffect(() => { ensureNPStyles() }, [])
+  const [error, setError] = useState(false)
 
   const fetchProducts = useCallback(async () => {
     setLoading(true)
-    setError(null)
+    setError(false)
     try {
-      const list = await fetchProductList()
-      const next = pickRandom(list, 4).map(toItem).filter(Boolean)
-      setItems(next)
-      if (!next.length) setError('empty')
+      const list = (await fetchProductList()).map(toListing).filter((item): item is Listing => item !== null)
+      setItems(list)
+      setError(list.length === 0)
     } catch {
       setItems([])
-      setError('empty')
+      setError(true)
     } finally {
       setLoading(false)
     }
@@ -206,91 +284,29 @@ export default function NewProducts() {
   useEffect(() => { fetchProducts() }, [fetchProducts])
 
   return (
-    <div className="s-py-25-100">
-      <div className="container-fluid">
-
-        {/* ── Heading ── */}
-        <div className="nf-block-copy max-w-xl mx-auto mb-8 mt-10 md:mb-12 text-center">
-          <h3
-            className="leading-none text-2xl md:text-3xl font-bold"
-            style={GRAD_TXT}
-          >
-            New Products
-          </h3>
-          <p className="mt-3" style={{ fontSize: 15, color: '#6B7280', lineHeight: 1.7 }}>
-            The latest foods added to the shop.
+    <section className="s-py-25-100 bg-milk px-0 pt-14 pb-10 font-sans text-ink max-[860px]:pt-10 max-[860px]:pb-7" aria-labelledby="np-heading">
+      <div className="mx-auto max-w-[1720px] px-6 max-[640px]:px-4">
+        <div className="nf-block-copy mx-auto mb-6 max-w-xl text-center">
+          <h2 id="np-heading" className="m-0 font-serif text-[40px] font-semibold leading-tight text-forest max-[860px]:text-[32px]">New Products</h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink">
+            {loading ? 'Loading the shop list.' : `${items.length} foods currently in the shop.`}
           </p>
         </div>
 
-        {/* ── Error ── */}
-        {error && (
-          <div style={{
-            textAlign: 'center', padding: '20px', marginBottom: 24,
-            background: '#fff5f5', border: '1px solid #fecaca',
-            borderRadius: 10, color: '#dc2626', fontSize: 14,
-            fontFamily: "'DM Sans', sans-serif",
-          }}>
-            Products are taking a moment. Please try again.
-            <br />
-            <button
-              onClick={fetchProducts}
-              style={{
-                marginTop: 10, padding: '6px 20px', background: '#dc2626',
-                color: '#fff', border: 'none', borderRadius: 7, cursor: 'pointer',
-                fontWeight: 700, fontSize: 13,
-              }}
-            >
-              Retry
-            </button>
+        {error ? (
+          <div className="px-4 py-7 text-center" role="status">
+            <p className="mb-3">Products are taking a moment. Please try again.</p>
+            <button type="button" className="min-h-11 cursor-pointer rounded-xl border-0 bg-forest px-5 font-sans text-sm font-semibold text-milk focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric" onClick={fetchProducts}>Retry</button>
           </div>
-        )}
-
-        {/* ── Products Grid ── */}
-        {!error && (
-          <div
-            className="nf-block-photo max-w-[1720px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8"
-          >
+        ) : (
+          <div className="nf-block-photo grid grid-cols-4 items-stretch gap-4 max-[1024px]:grid-cols-3 max-[860px]:grid-cols-2 max-[640px]:gap-3">
             {loading
-              ? Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)
-              : items.map((item, i) => (
-                  <LayoutOne key={item.id ?? i} item={item} />
-                ))}
+              ? Array.from({ length: 8 }, (_, index) => <SkeletonCard key={index} />)
+              : items.map((item, index) => <ProductCard key={item.id} item={item} eager={index < 4} />)}
           </div>
         )}
-
-        {/* ── CTA Button ── */}
-        {!error && (
-          <div className="text-center mt-10 md:mt-14">
-            <Link
-              to="/shop-v1"
-              style={{
-                display: 'inline-block',
-                padding: '14px 40px',
-                background: BRAND_GRAD,
-                color: '#fff',
-                fontSize: 14,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textDecoration: 'none',
-                borderRadius: 10,
-                transition: 'opacity 0.2s, transform 0.2s',
-                fontFamily: "'DM Sans', sans-serif",
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLAnchorElement).style.opacity = '0.88'
-                ;(e.currentTarget as HTMLAnchorElement).style.transform = 'translateY(-1px)'
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLAnchorElement).style.opacity = '1'
-                ;(e.currentTarget as HTMLAnchorElement).style.transform = 'translateY(0)'
-              }}
-            >
-              All Products
-            </Link>
-          </div>
-        )}
-
       </div>
-    </div>
+    </section>
   )
 }
+

@@ -42,8 +42,8 @@ const C = {
   border: '#E4E0D8',
   gold: '#C7922E',
 }
-const FONT = '"Poppins", system-ui, sans-serif'
-const FONT_SERIF = '"Playfair Display", Georgia, serif'
+const FONT = 'var(--font-sans)'
+const FONT_SERIF = 'var(--font-serif)'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Dept { id: number; name: string }
@@ -164,10 +164,54 @@ function mapSearchItem(p: any): SearchSuggestion | null {
 // ── CSS ───────────────────────────────────────────────────────────────────────
 const STYLES = `
   .hcn, .hcn *, .hcn *::before, .hcn *::after { box-sizing: border-box; }
+  .hcn { transition: box-shadow .3s ease; }
   .hcn a { text-decoration: none; }
   .hcn button { font-family: ${FONT}; }
   @media (max-width: 1023px) { .hcn .dsk { display: none !important; } }
   @media (min-width: 1024px) { .hcn .mob { display: none !important; } }
+
+  .hcn-offer-slot {
+    height: 28px; overflow: hidden;
+    transition: height .4s cubic-bezier(.22, 1, .36, 1);
+  }
+  .hcn.is-away .hcn-offer-slot { height: 0; }
+  .hcn-offer {
+    position: relative; background: ${C.green}; color: #fff; height: 28px; overflow: hidden;
+    transition: transform .4s cubic-bezier(.22, 1, .36, 1);
+  }
+  .hcn.is-away .hcn-offer {
+    transform: translate3d(0, -100%, 0);
+    pointer-events: none;
+  }
+  .hcn-offer-run {
+    position: absolute; top: 0; left: 0; height: 28px; display: flex; align-items: center;
+    width: max-content; animation: hcnOfferRun 16s ease-in-out infinite;
+  }
+  .hcn-offer:hover .hcn-offer-run,
+  .hcn-offer:focus-within .hcn-offer-run { animation-play-state: paused; }
+  .hcn-offer-item {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0 16px;
+    white-space: nowrap; font: 500 12px/1 ${FONT}; letter-spacing: 0.01em; color: #fff;
+  }
+  .hcn-offer strong, .hcn-offer span { color: #fff; }
+  .hcn-offer strong { font-weight: 650; }
+  .hcn-offer-code {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 20px; padding: 0 8px; border-radius: 5px;
+    border: 1px dashed rgba(255, 255, 255, 0.85); background: transparent; color: #fff;
+    font: 700 11px ${FONT}; letter-spacing: 0.12em; cursor: pointer;
+  }
+  .hcn-offer-code:hover { background: rgba(246, 243, 238, 0.12); }
+  @media (max-width: 420px) {
+    .hcn-offer-item { gap: 4px; padding: 0 10px; font-size: 11px; }
+    .hcn-offer-code { letter-spacing: 0.06em; padding: 0 6px; }
+  }
+  @keyframes hcnOfferRun {
+    0% { transform: translate3d(100vw, 0, 0); }
+    22% { transform: translate3d(calc(50vw - 50%), 0, 0); }
+    78% { transform: translate3d(calc(50vw - 50%), 0, 0); }
+    100% { transform: translate3d(-100%, 0, 0); }
+  }
 
   .hcn a:focus-visible, .hcn button:focus-visible, .hcn input:focus-visible {
     outline: 3px solid ${C.gold}; outline-offset: 2px;
@@ -180,57 +224,97 @@ const STYLES = `
   }
 
   /* ── Category bar: every name fits, no sideways scroll ─────────────── */
-  .hcn-catbar-wrap { position: relative; overflow: hidden; background: ${C.cream}; border-bottom: 1px solid ${C.border}; }
+  .hcn-catbar-wrap { position: relative; overflow: hidden; background: #2F4A3A; border-bottom: 1px solid #2F4A3A; }
 
   .hcn-catbar {
-    display: flex; align-items: stretch; list-style: none; margin: 0 auto; padding: 0 8px;
-    max-width: 1720px; min-height: 64px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; flex-wrap: nowrap;
+    list-style: none; margin: 0 auto; padding: 6px 20px; gap: 6px;
+    max-width: 1720px; min-height: 48px; overflow: hidden;
   }
-  .hcn-catbar li { display: flex; flex: 1 1 0; min-width: 0; }
+  .hcn-catbar li { display: flex; flex: 0 1 auto; min-width: 0; }
 
   .hcn-dept-link {
-    position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
-    width: 100%; padding: 8px 6px; min-height: 64px; text-align: center;
-    font: 600 13px/1.25 ${FONT}; letter-spacing: 0; color: ${C.green};
-    transition: background-color .2s ease, color .2s ease;
+    position: relative; z-index: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
+    width: auto; padding: 6px 12px; min-height: 34px; text-align: center; white-space: nowrap;
+    font: 500 13px/1.2 ${FONT}; letter-spacing: 0.01em; color: #fff; background: transparent;
+    transition: color .35s cubic-bezier(.22, 1, .36, 1);
   }
-  .hcn-dept-link > span { min-width: 0; overflow-wrap: break-word; }
-  .hcn-dept-ico { flex-shrink: 0; color: ${C.green}; opacity: .9; transition: color .2s ease, opacity .2s ease; }
-  .hcn-dept-link::after {
-    content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
-    background: ${C.gold}; transform: scaleX(0); transform-origin: center;
-    transition: transform .25s ease;
+  .hcn-dept-link > span { position: relative; z-index: 1; min-width: 0; white-space: nowrap; }
+  .hcn-dept-ico {
+    position: relative; z-index: 1; flex-shrink: 0; color: #fff;
+    transition: color .35s cubic-bezier(.22, 1, .36, 1);
   }
-  .hcn-dept-link:hover, .hcn-dept-link.is-active {
-    background: ${C.green}; color: ${C.cream};
+  .hcn-dept-link::before {
+    content: ''; position: absolute; z-index: 0; left: 2px; right: 2px; top: 2px; bottom: 2px;
+    border-radius: 999px; background: #fff; transform: scale(.72); opacity: 0;
+    transition: transform .42s cubic-bezier(.2, 1.15, .32, 1), opacity .28s ease;
   }
-  .hcn-dept-link:hover::after, .hcn-dept-link.is-active::after { transform: scaleX(1); }
-  .hcn-dept-link:hover .hcn-dept-ico, .hcn-dept-link.is-active .hcn-dept-ico { color: ${C.cream}; opacity: 1; }
+  .hcn-dept-link:hover, .hcn-dept-link.is-active { color: #2F4A3A; }
+  .hcn-dept-link:hover::before, .hcn-dept-link.is-active::before { transform: scale(1); opacity: 1; }
+  .hcn-dept-link:hover .hcn-dept-ico, .hcn-dept-link.is-active .hcn-dept-ico { color: #2F4A3A; }
   .hcn-dept-link:focus-visible { outline-offset: -4px; border-radius: 8px; }
+  @media (max-width: 1280px) {
+    .hcn-catbar { gap: 2px; padding: 5px 12px; }
+    .hcn-dept-link { padding: 5px 8px; font-size: 12px; gap: 4px; }
+  }
 
   /* ── Header icon buttons ────────────────────────────────────────────── */
   .hcn-icon-btn {
-    background: none; border: none; cursor: pointer; padding: 6px 10px; border-radius: 10px;
-    display: flex; flex-direction: column; align-items: center; gap: 3px; transition: background .15s;
+    background: none; border: none; cursor: pointer; padding: 2px 8px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 34px;
+    transition: background .15s;
   }
-  .hcn-icon-btn:hover { background: rgba(246, 243, 238, .12); }
-  .hcn-lbl { font-size: 11px; color: ${C.cream}; font-family: ${FONT}; font-weight: 500; }
+  .hcn-icon-btn:hover { background: rgba(47, 74, 58, .08); }
+  .hcn-lbl { font-size: 10px; line-height: 1.2; color: ${C.green}; font-family: ${FONT}; font-weight: 500; }
+  .hcn-sign {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px;
+    border-radius: 10px; border: none; background: ${C.green}; color: ${C.cream};
+    font: 600 12px ${FONT}; letter-spacing: 0.04em; white-space: nowrap;
+  }
+
+  /* ── Top row: search left, logo centered, actions right ────────────── */
+  .hcn-top {
+    max-width: 1720px; margin: 0 auto; padding: 8px 24px; height: 136px;
+    display: grid; grid-template-columns: minmax(220px, 1fr) auto minmax(220px, 1fr);
+    align-items: center; column-gap: 24px;
+  }
+  .hcn-top-search { width: min(480px, 100%); justify-self: start; min-width: 0; }
+  .hcn-top-logo { justify-self: center; display: flex; align-items: center; }
+  .hcn-top-actions { justify-self: end; display: flex; align-items: center; gap: 4px; }
+  .hcn-mob-bar {
+    height: 100px; display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; padding: 0 6px;
+  }
+  .hcn-mob-logo { justify-self: center; display: flex; align-items: center; }
+  .hcn-mob-actions { justify-self: end; display: flex; align-items: center; }
 
   /* ── Search ─────────────────────────────────────────────────────────── */
   .hcn-search-wrap {
-    display: flex; align-items: center; height: 48px; border-radius: 12px; overflow: hidden;
-    background: #FFFFFF; border: 2px solid ${C.cream}; transition: border-color .25s ease, box-shadow .25s ease;
+    position: relative; display: flex; align-items: center; height: 44px; border-radius: 12px; overflow: hidden;
+    background: #FFFFFF; border: 1px solid #C9C4BB; transition: border-color .25s ease, box-shadow .25s ease;
   }
   .hcn-search-wrap.focused { border-color: ${C.gold}; box-shadow: 0 0 0 3px rgba(199, 146, 46, .28); }
   .hcn-search-input {
-    flex: 1; min-width: 0; background: transparent; border: none; outline: none;
-    padding: 0 10px; font: 400 15px ${FONT}; color: ${C.text};
+    flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none;
+    padding: 0 12px; font: 400 15px/1 ${FONT}; color: ${C.text};
   }
   .hcn-search-input:focus-visible { outline: none; }
-  .hcn-search-input::placeholder { color: #6B706C; opacity: 1; }
-  .hcn-search-btn {
-    height: 100%; min-height: 44px; border: none; background: ${C.green}; color: ${C.cream};
-    cursor: pointer; flex-shrink: 0; transition: background-color .2s ease;
+  .hcn-search-input::placeholder { color: #6E736F; opacity: 1; }
+  .hcn-search-ghost {
+    position: absolute; left: 56px; right: 12px; top: 0; bottom: 0;
+    display: flex; align-items: center; pointer-events: none; overflow: hidden;
+    color: #6E736F; font: 400 15px/1 ${FONT}; white-space: nowrap;
+  }
+  .hcn-search-caret {
+    width: 1px; height: 15px; margin-left: 2px; background: #6E736F;
+    animation: hcnCaret 1s steps(1) infinite;
+  }
+  @keyframes hcnCaret { 0%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hcn-search-caret { animation: none; } }
+  .hcn button.hcn-search-btn {
+    width: 44px; height: 100%; min-height: 0; border: none; border-radius: 0; background: ${C.green}; color: ${C.cream};
+    cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; transition: background-color .2s ease;
   }
   .hcn-search-btn:hover { background: ${C.greenHover}; }
   .hcn-search-btn:focus-visible { outline-offset: -3px; }
@@ -286,7 +370,7 @@ const STYLES = `
     display: flex; align-items: center; justify-content: center; background: none; border: none; cursor: pointer;
     padding: 10px; min-width: 44px; min-height: 44px; border-radius: 10px; color: inherit; -webkit-tap-highlight-color: transparent;
   }
-  .hcn-mob-icon:active { background: rgba(246, 243, 238, .14); }
+  .hcn-mob-icon:active { background: rgba(47, 74, 58, .08); }
 
   .hcn-chips {
     display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
@@ -328,11 +412,42 @@ const STYLES = `
   .hcn-badge-pop { animation: hcnBadgePop .3s ease; }
 
   @media (prefers-reduced-motion: reduce) {
-    .hcn *, .hcn *::before, .hcn *::after { transition: none !important; animation: none !important; }
+    .hcn, .hcn *, .hcn *::before, .hcn *::after { transition: none !important; animation: none !important; }
+    .hcn-offer { display: flex; align-items: center; justify-content: center; }
+    .hcn-offer-run { position: static; width: auto; transform: none !important; }
   }
 `
 
 // ── Small components ──────────────────────────────────────────────────────────
+function WinterOffer() {
+  const [copied, setCopied] = useState(false)
+  const copyCode = () => {
+    const done = () => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText('WITR20').then(done).catch(done)
+      return
+    }
+    done()
+  }
+  return (
+    <div className="hcn-offer" role="region" aria-label="Winter season, 12% off with code WITR20">
+      <div className="hcn-offer-run">
+        <span className="hcn-offer-item">
+          <span>Winter season</span>
+          <strong>12% off</strong>
+          <span>with code</span>
+          <button type="button" className="hcn-offer-code" onClick={copyCode} aria-label={copied ? 'Code WITR20 copied' : 'Copy code WITR20'}>
+            {copied ? 'Copied' : 'WITR20'}
+          </button>
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function CountBadge({ count }: { count: number }) {
   const [prev, setPrev] = useState(count)
   const [pop, setPop] = useState(false)
@@ -361,7 +476,7 @@ function CountBadge({ count }: { count: number }) {
 
 function CatBarSkeleton() {
   return (
-    <div className="dsk" style={{ display: 'flex', alignItems: 'center', height: 54, padding: '0 24px', gap: 18, background: C.cream, borderBottom: `1px solid ${C.border}` }}>
+    <div className="dsk" style={{ display: 'flex', alignItems: 'center', height: 54, padding: '0 24px', gap: 18, background: C.cream, borderBottom: '1px solid #2F4A3A' }}>
       {[130, 150, 80, 80, 200, 60, 170, 130, 150].map((w, i) => (
         <div key={i} className="hcn-skel" style={{ width: w, height: 16, flexShrink: 0 }} />
       ))}
@@ -462,13 +577,53 @@ function useSearchLogic(navigate) {
   }
 }
 
+const SEARCH_WORDS = ['ghee', 'atta', 'honey', 'pickle', 'jaggery']
+
+function useSearchHint(paused: boolean) {
+  const [index, setIndex] = useState(0)
+  const [text, setText] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [reduce, setReduce] = useState(false)
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReduce(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (paused || reduce) return
+    const word = SEARCH_WORDS[index]
+    let delay = 70
+    if (!deleting && text === word) delay = 1300
+    else if (deleting) delay = 40
+    const timer = window.setTimeout(() => {
+      if (!deleting && text === word) {
+        setDeleting(true)
+        return
+      }
+      if (deleting && text === '') {
+        setDeleting(false)
+        setIndex((current) => (current + 1) % SEARCH_WORDS.length)
+        return
+      }
+      setText(word.slice(0, text.length + (deleting ? -1 : 1)))
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [paused, reduce, index, text, deleting])
+
+  return { text, reduce }
+}
+
 // ── Search box (desktop + mobile) ─────────────────────────────────────────────
 function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
   const navigate = useNavigate()
   const s = useSearchLogic(navigate)
   const wrapRef = useRef<HTMLDivElement>(null)
   const { setFocused } = s
-  const isMob = variant === 'mob'
+  void variant
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -482,6 +637,8 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
   const showSuggestions = s.query.trim().length > 0
   const isEmpty = showSuggestions && !s.loading && s.suggestions.length === 0
   const optId = (i: number) => `${s.listId}-opt-${i}`
+  const hint = useSearchHint(Boolean(s.query) || s.focused)
+  const showHint = !s.query && !s.focused && !hint.reduce
 
   return (
     <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
@@ -490,11 +647,13 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
         onSubmit={(e) => { e.preventDefault(); s.handleSubmit() }}
         className={`hcn-search-wrap${s.focused ? ' focused' : ''}`}
       >
-        <LuSearch size={16} color="#6B706C" style={{ marginLeft: 14, flexShrink: 0 }} aria-hidden="true" />
+        <button type="submit" className="hcn-search-btn" aria-label="Search">
+          <LuSearch size={18} strokeWidth={1.75} aria-hidden="true" />
+        </button>
         <input
           type="text"
           className="hcn-search-input"
-          placeholder="Search ghee, atta, honey…"
+          placeholder={showHint ? '' : 'Search ghee, atta, honey…'}
           aria-label="Search products"
           role="combobox"
           aria-expanded={s.showDrop}
@@ -508,27 +667,23 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
           autoComplete="off"
           enterKeyHint="search"
         />
+        {showHint ? (
+          <span className="hcn-search-ghost" aria-hidden="true">
+            Search {hint.text}
+            <i className="hcn-search-caret" />
+          </span>
+        ) : null}
         {s.loading && <div className="hcn-suggest-spinner" style={{ marginRight: 8 }} aria-hidden="true" />}
         {s.query && !s.loading && (
           <button
             type="button"
             onMouseDown={(e) => { e.preventDefault(); s.setQuery('') }}
             aria-label="Clear search"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 8px', color: '#6B706C', display: 'flex', alignItems: 'center', minHeight: 44 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 8px', color: '#6B706C', display: 'flex', alignItems: 'center', minHeight: 0, height: '100%' }}
           >
             <LuX size={15} aria-hidden="true" />
           </button>
         )}
-        <button
-          type="submit"
-          className="hcn-search-btn"
-          aria-label="Search"
-          style={isMob
-            ? { width: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }
-            : { padding: '0 24px', fontSize: 14, fontWeight: 600 }}
-        >
-          {isMob ? <LuSearch size={17} aria-hidden="true" /> : 'Search'}
-        </button>
       </form>
 
       {s.showDrop && (
@@ -650,7 +805,7 @@ function ProfileDropdown({ user, isOpen, onToggle, onLogout, containerRef }) {
         aria-haspopup="true"
         aria-label="Account menu"
       >
-        <LuUser size={21} color={C.cream} strokeWidth={1.75} aria-hidden="true" />
+        <LuUser size={21} color={C.green} strokeWidth={1.75} aria-hidden="true" />
         <span className="hcn-lbl">Account</span>
       </button>
 
@@ -704,9 +859,9 @@ function MobileDrawer({ open, onClose, departments, isCurrent, isAuth, onLogout 
           boxShadow: '5px 0 30px rgba(0,0,0,.18)',
         }}
       >
-        <div style={{ padding: '10px 16px', background: C.green, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <Link to="/" onClick={onClose} aria-label="Native Flavours home"><SiteLogo size={64} /></Link>
-          <button type="button" onClick={onClose} aria-label="Close menu" className="hcn-mob-icon" style={{ color: C.cream }}>
+        <div style={{ padding: '10px 16px', background: C.cream, borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+          <Link to="/" onClick={onClose} aria-label="Native Flavours home"><SiteLogo size={104} /></Link>
+          <button type="button" onClick={onClose} aria-label="Close menu" className="hcn-mob-icon" style={{ color: C.green }}>
             <LuX size={20} aria-hidden="true" />
           </button>
         </div>
@@ -786,8 +941,6 @@ export default function NavbarOne() {
   const catBarRef = useRef<HTMLUListElement>(null)
   const profileRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
-  const lastY = useRef(0)
-  const delta = useRef(0)
   const scrolledRef = useRef(false)
   const mobHidRef = useRef(false)
 
@@ -898,34 +1051,32 @@ export default function NavbarOne() {
 
   // ── Scroll (shadow + mobile header hide/show) ─────────────────────────────
   const onScroll = useCallback(() => {
-    const y = window.scrollY
     if (rafRef.current) cancelAnimationFrame(rafRef.current)
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null
-      const isMobile = window.innerWidth < 1024
+      const y = window.scrollY
       if ((y > 2) !== scrolledRef.current) { scrolledRef.current = y > 2; setScrolled(y > 2) }
-      if (!isMobile || y <= 10) {
-        if (mobHidRef.current) { mobHidRef.current = false; setMobHidden(false) }
-        lastY.current = y; delta.current = 0
-        return
-      }
-      const diff = y - lastY.current
-      if (diff > 0) {
-        if (delta.current < 0) delta.current = 0
-        delta.current += diff
-        if (delta.current > 60) { mobHidRef.current = true; setMobHidden(true) }
-      } else if (diff < 0) {
-        if (delta.current > 0) delta.current = 0
-        delta.current += diff
-        if (delta.current < -30) { mobHidRef.current = false; setMobHidden(false) }
-      }
-      lastY.current = y
     })
   }, [])
   useEffect(() => {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => { window.removeEventListener('scroll', onScroll); if (rafRef.current) cancelAnimationFrame(rafRef.current) }
   }, [onScroll])
+
+  useEffect(() => {
+    const sentinel = document.createElement('div')
+    sentinel.setAttribute('aria-hidden', 'true')
+    sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:160px;pointer-events:none;'
+    document.body.prepend(sentinel)
+    const observer = new IntersectionObserver(([entry]) => {
+      const hideOffer = !drawerOpen && !entry.isIntersecting
+      if (hideOffer === mobHidRef.current) return
+      mobHidRef.current = hideOffer
+      setMobHidden(hideOffer)
+    })
+    observer.observe(sentinel)
+    return () => { observer.disconnect(); sentinel.remove() }
+  }, [drawerOpen])
 
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? 'hidden' : ''
@@ -956,25 +1107,28 @@ export default function NavbarOne() {
       />
 
       <header
-        className="hcn"
+        className={`hcn${mobHidden ? ' is-away' : ''}`}
         style={{
           width: '100%', position: 'sticky', top: 0, zIndex: 1000, fontFamily: FONT,
-          boxShadow: mobHidden ? 'none' : scrolled ? '0 2px 20px rgba(30,51,40,.18)' : '0 1px 0 rgba(30,51,40,.12)',
-          transition: 'box-shadow .3s',
+          boxShadow: scrolled ? '0 2px 20px rgba(30,51,40,.18)' : 'none',
         }}
       >
-        {/* ── Desktop: logo + search + actions ── */}
-        <div className="dsk" style={{ background: C.green, borderBottom: `1px solid ${C.greenDark}` }}>
-          <div style={{ maxWidth: 1720, margin: '0 auto', padding: '0 20px', height: 112, display: 'flex', alignItems: 'center', gap: 20 }}>
-            <Link to="/" aria-label="Native Flavours home" style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-              <SiteLogo size={100} />
-            </Link>
+        <div className="hcn-offer-slot">
+          <WinterOffer />
+        </div>
 
-            <div style={{ flex: '1 1 480px', minWidth: 220, maxWidth: 720 }}>
+        {/* ── Desktop: logo + search + actions ── */}
+        <div className="dsk" style={{ background: C.cream, borderBottom: '1px solid #2F4A3A' }}>
+          <div className="hcn-top">
+            <div className="hcn-top-search">
               <SearchBox variant="desk" />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', flexShrink: 0 }}>
+            <Link to="/" aria-label="Native Flavours home" className="hcn-top-logo">
+              <SiteLogo size={120} />
+            </Link>
+
+            <div className="hcn-top-actions">
               {isAuth ? (
                 <ProfileDropdown
                   user={authUser}
@@ -984,23 +1138,20 @@ export default function NavbarOne() {
                   containerRef={profileRef}
                 />
               ) : (
-                <Link
-                  to="/login"
-                  style={{ padding: '0 18px', minHeight: 44, borderRadius: 12, border: `1px solid ${C.cream}`, color: C.cream, fontSize: 13, fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap', marginRight: 6, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                >
-                  <LuUser size={15} strokeWidth={1.75} aria-hidden="true" />SIGN IN
+                <Link to="/login" className="hcn-sign">
+                  <LuUser size={14} strokeWidth={1.75} aria-hidden="true" />SIGN IN
                 </Link>
               )}
               <Link to="/wishlist" className="hcn-icon-btn" aria-label={wishlistLabel}>
                 <div style={{ position: 'relative' }}>
-                  <LuHeart size={21} color={C.cream} strokeWidth={1.75} aria-hidden="true" />
+                  <LuHeart size={18} color={C.green} strokeWidth={1.75} aria-hidden="true" />
                   <CountBadge count={wishlistCount} />
                 </div>
                 <span className="hcn-lbl">Wishlist</span>
               </Link>
               <Link to="/cart" className="hcn-icon-btn" aria-label={cartLabel}>
                 <div style={{ position: 'relative' }}>
-                  <LuShoppingBasket size={21} color={C.cream} strokeWidth={1.75} aria-hidden="true" />
+                  <LuShoppingBasket size={18} color={C.green} strokeWidth={1.75} aria-hidden="true" />
                   <CountBadge count={cartCount} />
                 </div>
                 <span className="hcn-lbl">Cart</span>
@@ -1028,32 +1179,33 @@ export default function NavbarOne() {
         ) : null}
 
         {/* ── Mobile header ── */}
-        <div className={`mob hcn-mob-header${mobHidden ? ' is-hidden' : ''}`} style={{ background: C.green, boxShadow: mobHidden ? 'none' : scrolled ? '0 3px 14px rgba(0,0,0,.12)' : 'none' }}>
-          <div style={{ height: 76, display: 'flex', alignItems: 'center', padding: '0 6px', gap: 4 }}>
-            <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-expanded={drawerOpen} className="hcn-mob-icon" style={{ color: C.cream }}>
+        <div className="mob hcn-mob-header" style={{ background: C.cream, borderBottom: '1px solid #2F4A3A', boxShadow: scrolled ? '0 3px 14px rgba(47,74,58,.08)' : 'none' }}>
+          <div className="hcn-mob-bar">
+            <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-expanded={drawerOpen} className="hcn-mob-icon" style={{ color: C.green, justifySelf: 'start' }}>
               <LuMenu size={23} strokeWidth={1.75} aria-hidden="true" />
             </button>
-            <Link to="/" aria-label="Native Flavours home" style={{ display: 'flex', alignItems: 'center' }}>
-              <SiteLogo size={60} />
+            <Link to="/" aria-label="Native Flavours home" className="hcn-mob-logo">
+              <SiteLogo size={86} />
             </Link>
-            <div style={{ flex: 1 }} />
-            <Link to="/wishlist" className="hcn-mob-icon" aria-label={wishlistLabel} style={{ color: C.cream }}>
+            <div className="hcn-mob-actions">
+            <Link to="/wishlist" className="hcn-mob-icon" aria-label={wishlistLabel} style={{ color: C.green }}>
               <div style={{ position: 'relative' }}><LuHeart size={22} strokeWidth={1.75} aria-hidden="true" /><CountBadge count={wishlistCount} /></div>
             </Link>
-            <Link to="/cart" className="hcn-mob-icon" aria-label={cartLabel} style={{ color: C.cream }}>
+            <Link to="/cart" className="hcn-mob-icon" aria-label={cartLabel} style={{ color: C.green }}>
               <div style={{ position: 'relative' }}><LuShoppingBasket size={22} strokeWidth={1.75} aria-hidden="true" /><CountBadge count={cartCount} /></div>
             </Link>
             {isAuth ? (
               <Link to="/my-profile" className="hcn-mob-icon" aria-label="My profile">
-                <div style={{ width: 30, height: 30, borderRadius: '50%', background: C.cream, color: C.green, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
+                <div style={{ width: 30, height: 30, borderRadius: '50%', background: C.green, color: C.cream, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
                   {authUser?.name?.trim()?.[0]?.toUpperCase() ?? '?'}
                 </div>
               </Link>
             ) : (
-              <Link to="/login" className="hcn-mob-icon" aria-label="Sign in" style={{ color: C.cream }}>
+              <Link to="/login" className="hcn-mob-icon" aria-label="Sign in" style={{ color: C.green }}>
                 <LuUser size={22} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             )}
+            </div>
           </div>
 
           <div style={{ padding: '4px 12px 10px' }}>

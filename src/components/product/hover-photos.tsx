@@ -20,11 +20,14 @@ export default function ProductHoverPhotos({
 }) {
   const photos = useMemo(() => photosOf(images), [images])
   const [index, setIndex] = useState(0)
+  const [showAll, setShowAll] = useState(photos.length < 2)
   const ref = useRef<HTMLSpanElement>(null)
-  const safeIndex = Math.min(index, Math.max(photos.length - 1, 0))
+  const shown = showAll ? photos : photos.slice(0, 1)
+  const safeIndex = Math.min(index, Math.max(shown.length - 1, 0))
 
   useEffect(() => {
     setIndex(0)
+    setShowAll(photos.length < 2)
   }, [photos])
 
   useEffect(() => {
@@ -32,6 +35,7 @@ export default function ProductHoverPhotos({
     if (!zone || photos.length < 2) return
 
     const pick = (event: Event) => {
+      setShowAll(true)
       const mouse = event as globalThis.MouseEvent
       const rect = zone.getBoundingClientRect()
       if (rect.width <= 0) return
@@ -57,39 +61,18 @@ export default function ProductHoverPhotos({
   if (!photos.length) return null
 
   return (
-    <span ref={ref} className="nf-hover-photos">
-      {photos.map((src, photoIndex) => (
+    <span ref={ref} className="absolute inset-0 z-[1] block">
+      {shown.map((src, photoIndex) => (
         <img
           key={`${src}-${photoIndex}`}
           src={src}
           alt={photoIndex === 0 ? alt : ''}
-          className={photoIndex === safeIndex ? 'is-on' : ''}
+          className={`absolute inset-0 block h-full w-full object-cover object-center transition-opacity duration-300 motion-reduce:transition-none ${photoIndex === safeIndex ? 'opacity-100' : 'opacity-0'}`}
+          decoding="async"
+          loading="lazy"
           draggable={false}
         />
       ))}
-      <style>{`
-        .nf-hover-photos {
-          position: absolute;
-          inset: 0;
-          display: block;
-          z-index: 1;
-        }
-        .nf-hover-photos img {
-          position: absolute;
-          inset: 0;
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          object-position: center;
-          opacity: 0;
-          transition: opacity 0.28s ease;
-        }
-        .nf-hover-photos img.is-on { opacity: 1; }
-        @media (prefers-reduced-motion: reduce) {
-          .nf-hover-photos img { transition: none; }
-        }
-      `}</style>
     </span>
   )
 }

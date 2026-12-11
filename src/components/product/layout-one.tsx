@@ -37,7 +37,8 @@ import { Link }                          from '@/lib/router'
 import ProductHoverPhotos                from '@/components/product/hover-photos'
 import { addToCart }                     from '../../api/cart.api'
 import { isWishlisted, isWishlistedAsync, toggleWishlist }  from '../../api/wishlist.api'
-import placeholderImg from '../../assets/img/thumb/shop-card.jpg'
+import { blankPhoto } from '@/lib/blank-photo'
+const placeholderImg = blankPhoto
 
 // ── Item interface ────────────────────────────────────────────────────────────
 interface Item {
@@ -236,7 +237,7 @@ function QV({ item, wished, busy, cartAdded, onClose, onCart, onWish }: {
         background: 'rgba(0,0,0,0.75)',
         backdropFilter: 'blur(5px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 16, fontFamily: "'DM Sans', sans-serif",
+        padding: 16, fontFamily: 'var(--font-sans)',
       }}
     >
       <div
@@ -304,7 +305,7 @@ function QV({ item, wished, busy, cartAdded, onClose, onCart, onWish }: {
             INFINITY PRINT &amp; SIGNAGE
           </div>
 
-          <h3 style={{ fontSize: 22, fontWeight: 400, color: '#111827', margin: '0 0 14px', lineHeight: 1.3, fontFamily: 'Georgia, serif' }}>
+          <h3 style={{ fontSize: 22, fontWeight: 400, color: '#111827', margin: '0 0 14px', lineHeight: 1.3, fontFamily: 'var(--font-serif)' }}>
             {item.name}
           </h3>
 
@@ -385,7 +386,7 @@ function QV({ item, wished, busy, cartAdded, onClose, onCart, onWish }: {
                 textTransform: 'uppercase', cursor: (isAdding || busy === 'cart') ? 'not-allowed' : 'pointer',
                 opacity: (isAdding || busy === 'cart') ? 0.7 : 1,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                transition: 'all 0.2s ease', fontFamily: "'DM Sans', sans-serif",
+                transition: 'all 0.2s ease', fontFamily: 'var(--font-sans)',
               }}
             >
               {cartAdded ? <><BsCheckLg size={14} /> Added to Cart</> : <><RiShoppingBag2Line size={16} /> Add to Cart</>}

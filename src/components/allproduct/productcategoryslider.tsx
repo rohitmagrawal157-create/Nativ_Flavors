@@ -126,361 +126,85 @@ export default function ProductCategorySlider() {
     return () => { if (autoRef.current) clearInterval(autoRef.current); };
   }, [slides.length, maxIndex]);
 
-  return (
-    <section className="pcs-section">
-      <div className="pcs-container">
 
-        {/* Header */}
-        <div className="pcs-header">
-          <h3 className="pcs-title">In the shop</h3>
-          <div className="pcs-bar" />
-          <p className="pcs-subtitle">
+  const brandText = 'bg-clip-text text-transparent'
+  const navBtn = 'absolute top-1/2 z-20 flex h-[46px] w-[46px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-white p-0 text-[#374151] shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition hover:scale-105 hover:bg-forest hover:text-milk focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-turmeric md:h-[52px] md:w-[52px]'
+
+  return (
+    <section className="overflow-hidden bg-white pt-12 pb-12 md:pt-[72px] md:pb-20">
+      <div className="mx-auto max-w-[1400px] px-5">
+        <div className="mb-12 text-center">
+          <h3 className={`mb-3 inline-block text-[clamp(26px,5vw,36px)] leading-tight font-extrabold ${brandText}`} style={{ backgroundImage: BRAND }}>In the shop</h3>
+          <div className="mx-auto mb-4 h-[3px] w-14 rounded-sm" style={{ background: BRAND }} />
+          <p className="mx-auto max-w-[560px] text-base leading-relaxed text-[#6b7280]">
             A few foods from the current list.
           </p>
         </div>
 
-        {/* Slider */}
         {loading ? (
-          <div className="pcs-skeletons">
-            {[1,2,3,4,5].map(i => <div key={i} className="pcs-skeleton" />)}
+          <div className="flex gap-6 px-16">
+            {[1,2,3,4,5].map(i => <div key={i} className="aspect-3/4 flex-1 animate-pulse rounded-[20px] bg-[#eee]" />)}
           </div>
         ) : (
-          <>
-            <div
-              className="pcs-slider-wrap"
-              onMouseEnter={() => { pausedRef.current = true; }}
-              onMouseLeave={() => { pausedRef.current = false; }}
-            >
-              {/* Prev */}
-              <button className="pcs-nav pcs-nav--prev" onClick={() => scrollTo(current - 1)} aria-label="Previous">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="15 18 9 12 15 6"/>
-                </svg>
-              </button>
+          <div
+            className="relative"
+            onMouseEnter={() => { pausedRef.current = true; }}
+            onMouseLeave={() => { pausedRef.current = false; }}
+          >
+            <button type="button" className={`${navBtn} left-1.5`} onClick={() => scrollTo(current - 1)} aria-label="Previous">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+            </button>
 
-              {/* Viewport */}
-              <div className="pcs-viewport">
-                <div className="pcs-track" ref={trackRef}>
-                  {slides.map((slide, idx) => {
-                    const tag = TAGS[idx % TAGS.length];
-                    return (
-                      <Link
-                        key={slide.categoryId}
-                        to={`/product-category/${slide.categoryId}`}
-                        className="pcs-card"
-                      >
-                        {/* Image */}
-                        <div className="pcs-img-wrap">
-                          <img
-                            src={slide.image}
-                            alt={slide.categoryName}
-                            className="pcs-img"
-                            loading="lazy"
-                            onError={e => { (e.target as HTMLImageElement).src = PLACEHOLDER; }}
-                          />
-                          <div className="pcs-gradient-overlay" />
+            <div className="mx-3 overflow-hidden md:mx-14 xl:mx-16">
+              <div className="flex gap-6 transition-transform duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none" ref={trackRef}>
+                {slides.map((slide, idx) => {
+                  const tag = TAGS[idx % TAGS.length];
+                  return (
+                    <Link
+                      key={slide.categoryId}
+                      to={`/product-category/${slide.categoryId}`}
+                      className="group relative block min-w-0 flex-[0_0_calc((100%-96px)/5)] overflow-hidden rounded-[20px] bg-[#faf9ff] no-underline shadow-[0_4px_20px_rgba(47,74,58,0.08)] transition hover:-translate-y-1.5 hover:shadow-[0_20px_40px_rgba(47,74,58,0.15)] max-[1279px]:flex-[0_0_calc((100%-48px)/3)] max-md:flex-[0_0_100%] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    >
+                      <div className="relative aspect-3/4 w-full overflow-hidden bg-milk">
+                        <img
+                          src={slide.image}
+                          alt={slide.categoryName}
+                          className="block h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none"
+                          loading="lazy"
+                          onError={e => { (e.target as HTMLImageElement).src = PLACEHOLDER; }}
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-transparent from-35% to-black/60" />
+                      </div>
+
+                      <span className="absolute top-3.5 right-3.5 z-10 rounded-full px-3 py-1 text-[10px] font-extrabold tracking-widest text-white uppercase shadow-[0_2px_8px_rgba(0,0,0,0.18)]" style={{ background: tag.grad }}>{tag.label}</span>
+                      {slide.discountPct ? (
+                        <span className="absolute top-3.5 left-3.5 z-10 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#E8314A] shadow-[0_2px_8px_rgba(0,0,0,0.10)]">-{slide.discountPct}%</span>
+                      ) : null}
+
+                      <div className="absolute right-0 bottom-0 left-0 z-10 border-t border-forest/10 bg-white/95 px-3.5 pt-4 pb-4.5 backdrop-blur-md">
+                        <span className={`mb-1 block truncate text-[10px] font-extrabold tracking-widest uppercase ${brandText}`} style={{ backgroundImage: BRAND }}>{slide.categoryName}</span>
+                        <h4 className="mb-2 line-clamp-2 text-sm leading-snug font-bold text-[#111827]">{slide.productName}</h4>
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className={`text-base font-extrabold ${brandText}`} style={{ backgroundImage: BRAND }}>{slide.price}</span>
+                          <span className="text-xs text-[#9ca3af] line-through">{slide.originalPrice}</span>
                         </div>
-
-                        {/* Top badges */}
-                        <span className="pcs-tag" style={{ background: tag.grad }}>{tag.label}</span>
-                        {slide.discountPct && (
-                          <span className="pcs-off">-{slide.discountPct}%</span>
-                        )}
-
-                        {/* Bottom info */}
-                        <div className="pcs-info">
-                          <span className="pcs-cat">{slide.categoryName}</span>
-                          <h4 className="pcs-name">{slide.productName}</h4>
-                          <div className="pcs-prices">
-                            <span className="pcs-price">{slide.price}</span>
-                            <span className="pcs-orig">{slide.originalPrice}</span>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
-
-              {/* Next */}
-              <button className="pcs-nav pcs-nav--next" onClick={() => scrollTo(current + 1)} aria-label="Next">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
             </div>
 
-            {/* Dots */}
-            {/* {slides.length > perView && (
-              <div className="pcs-dots">
-                {Array.from({ length: maxIndex + 1 }).map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => scrollTo(i)}
-                    className={`pcs-dot${i === current ? ' active' : ''}`}
-                    aria-label={`Slide ${i + 1}`}
-                  />
-                ))}
-              </div>
-            )} */}
-          </>
+            <button type="button" className={`${navBtn} right-1.5`} onClick={() => scrollTo(current + 1)} aria-label="Next">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </button>
+          </div>
         )}
       </div>
-
-      <style>{`
-        /* Section */
-        .pcs-section {
-          padding: 72px 0 80px;
-          overflow: hidden;
-          background: #ffffff;
-        }
-        .pcs-container {
-          max-width: 1400px;
-          margin: 0 auto;
-          padding: 0 20px;
-        }
-
-        /* Header */
-        .pcs-header { text-align: center; margin-bottom: 48px; }
-        .pcs-title {
-          display: inline-block;
-          font-size: clamp(26px, 5vw, 36px);
-          font-weight: 800;
-          background: ${BRAND};
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          margin: 0 0 12px;
-          line-height: 1.2;
-        }
-        .pcs-bar {
-          width: 56px; height: 3px; border-radius: 2px;
-          background: ${BRAND};
-          margin: 0 auto 16px;
-        }
-        .pcs-subtitle {
-          font-size: 16px; color: #6b7280; max-width: 560px;
-          margin: 0 auto; line-height: 1.6;
-        }
-
-        /* Skeletons */
-        .pcs-skeletons {
-          display: flex; gap: 24px; padding: 0 64px;
-        }
-        .pcs-skeleton {
-          flex: 1; border-radius: 20px;
-          aspect-ratio: 3/4;
-          background: linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%);
-          background-size: 200% 100%;
-          animation: pcs-shimmer 1.5s infinite;
-        }
-        @keyframes pcs-shimmer {
-          0%   { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-
-        /* Slider wrap — relative for nav buttons */
-        .pcs-slider-wrap { position: relative; }
-
-        /* Viewport — clips overflow, gives horizontal space for nav */
-        .pcs-viewport {
-          overflow: hidden;
-          margin: 0 64px;
-        }
-        @media (max-width: 1023px) {
-          .pcs-viewport { margin: 0 56px; }
-        }
-        @media (max-width: 639px) {
-          .pcs-viewport { margin: 0 48px; }
-        }
-
-        /* Track */
-        .pcs-track {
-          display: flex;
-          gap: 24px;
-          transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
-          will-change: transform;
-        }
-
-        /* Card — responsive perView via flex basis */
-        .pcs-card {
-          flex: 0 0 calc((100% - 96px) / 5);   /* 5 items on large */
-          min-width: 0;
-          position: relative;
-          display: block;
-          border-radius: 20px;
-          overflow: hidden;
-          text-decoration: none;
-          background: #faf9ff;
-          box-shadow: 0 4px 20px rgba(91,79,190,0.08);
-          transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-        @media (max-width: 1279px) {
-          .pcs-card { flex: 0 0 calc((100% - 48px) / 3); } /* 3 items */
-        }
-        @media (max-width: 767px) {
-          .pcs-card { flex: 0 0 100%; }               /* 1 item */
-        }
-        .pcs-card:hover {
-          transform: translateY(-6px);
-          box-shadow: 0 20px 40px rgba(91,79,190,0.15);
-        }
-
-        /* Image wrapper — keeps card height consistent */
-        .pcs-img-wrap {
-          position: relative;
-          width: 100%;
-          aspect-ratio: 3 / 4;
-          overflow: hidden;
-          background: #ede9fe;
-        }
-        .pcs-img {
-          width: 100%; height: 100%;
-          object-fit: cover; display: block;
-          transition: transform 0.7s ease;
-        }
-        .pcs-card:hover .pcs-img { transform: scale(1.05); }
-
-        /* Gradient overlay for better text visibility */
-        .pcs-gradient-overlay {
-          position: absolute; inset: 0;
-          background: linear-gradient(
-            to bottom,
-            transparent 35%,
-            rgba(0,0,0,0.6) 100%
-          );
-          pointer-events: none;
-        }
-
-        /* Tag badge */
-        .pcs-tag {
-          position: absolute;
-          top: 14px; right: 14px;
-          padding: 4px 12px;
-          border-radius: 40px;
-          color: #fff;
-          font-size: 10px; font-weight: 800;
-          letter-spacing: 0.12em;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.18);
-          z-index: 5;
-          text-transform: uppercase;
-        }
-
-        /* Discount pill */
-        .pcs-off {
-          position: absolute;
-          top: 14px; left: 14px;
-          padding: 4px 10px;
-          border-radius: 40px;
-          background: #fff;
-          color: #E8314A;
-          font-size: 11px; font-weight: 800;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.10);
-          z-index: 5;
-        }
-
-        /* Bottom info panel */
-        .pcs-info {
-          position: absolute;
-          bottom: 0; left: 0; right: 0;
-          padding: 16px 14px 18px;
-          background: rgba(255,255,255,0.95);
-          backdrop-filter: blur(12px);
-          border-top: 1px solid rgba(91,79,190,0.1);
-          z-index: 5;
-        }
-        .pcs-cat {
-          display: block;
-          font-size: 10px; font-weight: 800;
-          letter-spacing: 0.1em; text-transform: uppercase;
-          background: ${BRAND};
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          margin-bottom: 4px;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .pcs-name {
-          font-size: 14px;
-          font-weight: 700;
-          color: #111827;
-          margin: 0 0 8px;
-          line-height: 1.35;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-        .pcs-prices {
-          display: flex;
-          align-items: baseline;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .pcs-price {
-          font-size: 16px;
-          font-weight: 800;
-          background: ${BRAND};
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-        .pcs-orig {
-          font-size: 12px;
-          color: #9ca3af;
-          text-decoration: line-through;
-        }
-
-        /* Nav buttons */
-        .pcs-nav {
-          position: absolute;
-          top: 50%; transform: translateY(-50%);
-          z-index: 20;
-          width: 46px; height: 46px;
-          border-radius: 50%; border: none;
-          background: #fff; color: #374151;
-          cursor: pointer;
-          display: flex; align-items: center; justify-content: center;
-          box-shadow: 0 6px 20px rgba(0,0,0,0.12);
-          transition: all 0.25s;
-          padding: 0;
-        }
-        .pcs-nav:hover {
-          background: ${BRAND};
-          color: #fff;
-          transform: translateY(-50%) scale(1.05);
-          box-shadow: 0 8px 28px rgba(91,79,190,0.3);
-        }
-        .pcs-nav--prev { left: 6px; }
-        .pcs-nav--next { right: 6px; }
-        @media (min-width: 768px) {
-          .pcs-nav { width: 52px; height: 52px; }
-        }
-
-        /* Dots */
-        .pcs-dots {
-          display: flex;
-          justify-content: center;
-          gap: 10px;
-          margin-top: 32px;
-        }
-        .pcs-dot {
-          width: 8px; height: 8px;
-          border-radius: 20px;
-          border: none;
-          background: #cbd5e1;
-          cursor: pointer;
-          padding: 0;
-          transition: width 0.3s, background 0.3s;
-        }
-        .pcs-dot.active {
-          width: 28px;
-          background: ${BRAND};
-        }
-        button[data-action="stop"] { display: none !important; }
-      `}</style>
     </section>
   );
 }
