@@ -235,16 +235,18 @@ function ProductCard({ item, eager }: { item: Listing; eager?: boolean }) {
           <span className="text-[22px] font-bold tracking-tight text-forest max-[640px]:text-lg">{item.price > 0 ? rupee(item.price) : 'Price on request'}</span>
           {item.mrp ? <span className="text-sm font-medium text-stone line-through max-[640px]:text-xs">{rupee(item.mrp)}</span> : null}
         </p>
-        <div className="mt-auto flex h-11 flex-row items-center gap-2 max-[640px]:h-auto max-[640px]:flex-col max-[640px]:gap-1.5">
-          {item.weight ? <span className="flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] border border-[#E4E0D8] bg-white px-2 text-center text-sm font-medium text-forest max-[640px]:h-8 max-[640px]:w-full max-[640px]:flex-none max-[640px]:text-xs">{item.weight}</span> : null}
+        <div className={item.weight ? 'mt-auto flex h-11 flex-row items-center gap-2 max-[640px]:h-10' : 'mt-auto'}>
+          {item.weight ? <span className="flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] border border-[#E4E0D8] bg-white px-2 text-center text-sm font-medium text-forest max-[640px]:h-10 max-[640px]:text-xs">{item.weight}</span> : null}
           <button
             type="button"
-            className="h-11 min-w-[88px] w-auto shrink-0 rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10 max-[640px]:w-full max-[640px]:min-w-0"
+            className={item.weight
+              ? 'h-11 w-[92px] shrink-0 rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10 max-[640px]:w-16'
+              : 'h-11 w-full rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10'}
             style={{
               backgroundColor: '#2F4A3A',
               color: '#F6F3EE',
               fontWeight: 600,
-              padding: '0 16px',
+              padding: 0,
               cursor: busy === 'cart' ? 'wait' : 'pointer',
               opacity: busy === 'cart' ? 0.7 : 1,
             }}

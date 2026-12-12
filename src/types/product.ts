@@ -18,7 +18,11 @@ export interface ProductVariant {
   variantId: number;
   sizes: string[];
   colors: string[];
-  stock: number;
+  stock: number | null;
+  price?: number;
+  originalPrice?: number;
+  image?: string;
+  images?: string[];
 }
 
 export interface ProductDetails {

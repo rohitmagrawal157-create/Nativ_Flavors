@@ -31,7 +31,7 @@ import { useParams }           from '@/lib/router';
 import AOS                                  from 'aos';
 import { FourSquare }                       from 'react-loading-indicators';
 import {
-  LuPencilLine, LuStar, LuPackage, LuTruck, LuShieldCheck,
+  LuPencilLine, LuShare2, LuStar, LuPackage, LuTruck, LuShieldCheck,
 } from 'react-icons/lu';
 import { FaWhatsapp } from 'react-icons/fa';
 
@@ -415,6 +415,70 @@ const RelatedProducts: React.FC<RelatedProductsProps> = ({ currentProductId, cat
   )
 }
 
+function plainCopy(value: unknown) {
+  return String(value ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
+function sizeLabel(size: string) {
+  const text = size.trim()
+  if (!text || /^default$/i.test(text) || !/[a-z]/i.test(text)) return ''
+  return text
+    .split(/\s*,\s*/)
+    .map((part) => part.replace(/(\d+(?:\.\d+)?)\s*(ml|gm|kg|g|l)\b/gi, (_match, amount: string, unit: string) => {
+      const clean = unit.toLowerCase() === 'gm' ? 'g' : unit.toLowerCase()
+      return `${Number(amount)} ${clean}`
+    }))
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function rupeeAmount(value: number) {
+  return '₹' + Math.round(value).toLocaleString('en-IN')
+}
+
+function DetailGallery({ images, name }: { images: string[]; name: string }) {
+  const [index, setIndex] = useState(0)
+  const count = images.length
+  const current = images[Math.min(index, Math.max(count - 1, 0))] || ''
+  if (!current) return <div className="nf-pd-stage" />
+  return (
+    <div>
+      <div className="nf-pd-stage">
+        <img src={current} alt={name} />
+      </div>
+      {count > 1 ? (
+        <div className="nf-pd-thumbs">
+          <button type="button" className="nf-pd-arrow" aria-label="Previous photo" onClick={() => setIndex((i) => (i - 1 + count) % count)}>‹</button>
+          <div className="nf-pd-strip">
+            {images.map((url, photoIndex) => (
+              <button
+                key={`${url}-${photoIndex}`}
+                type="button"
+                className="nf-pd-thumb"
+                aria-label={`Photo ${photoIndex + 1}`}
+                aria-current={photoIndex === index ? 'true' : undefined}
+                onClick={() => setIndex(photoIndex)}
+              >
+                <img src={url} alt="" />
+              </button>
+            ))}
+          </div>
+          <button type="button" className="nf-pd-arrow" aria-label="Next photo" onClick={() => setIndex((i) => (i + 1) % count)}>›</button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function ProductDetails() {
   const { id }   = useParams<{ id: string }>()
@@ -424,24 +488,49 @@ export default function ProductDetails() {
   const [loading,          setLoading]          = useState(true)
   const [quantity,         setQuantity]         = useState(1)
   const [isAdding,         setIsAdding]         = useState(false)
-  const [isBuyingNow]                           = useState(false)
   const [wishlistLoading,  setWishlistLoading]  = useState(false)
   const [isWishlisted,     setIsWishlisted]     = useState(false)
-  const [reviews,          setReviews]          = useState<Review[]>(DEFAULT_REVIEWS)
+  const [variantIndex,     setVariantIndex]     = useState(0)
+  const [reviews,          setReviews]          = useState<Review[]>([])
   const [reviewsLoading,   setReviewsLoading]   = useState(true)
 
   const { toast, show: showToast, dismiss: dismissToast } = useToast()
   const fallbackProduct = productList.find((item: any) => item.id === parsedId)
 
-  const stockQty           = Number(product?.variants?.[0]?.stock ?? STOCK_QTY_FALLBACK) || 0
-  const outOfStock         = stockQty === 0
-  const maxQty             = outOfStock ? 0 : stockQty
+  const listedStock        = product?.variants?.map((variant) => variant.stock).find((stock) => stock != null) ?? null
+  const outOfStock         = listedStock === 0
+  const maxQty             = listedStock && listedStock > 0 ? listedStock : 10
   const productName        = product?.name ?? 'Product'
   const price              = product?.price ?? 0
   const originalPrice      = product?.originalPrice
   const discountPercentage = product?.discountPercentage ?? 0
   const images             = extractImages(product)
   const variants           = extractVariants(product)
+  const offers = (product?.variants ?? [])
+    .map((variant) => {
+      const label = sizeLabel((variant.sizes ?? []).join(', '))
+      const variantPrice = variant.price && variant.price > 0 ? variant.price : price
+      const variantMrp = variant.originalPrice && variant.originalPrice > variantPrice ? variant.originalPrice : null
+      return {
+        id: variant.variantId,
+        label,
+        price: variantPrice,
+        mrp: variantMrp,
+        photos: (variant.images ?? []).filter(Boolean),
+      }
+    })
+    .filter((offer) => offer.label)
+  const selected = offers[variantIndex] ?? offers[0]
+  const salePrice = selected?.price || price
+  const saleMrp = selected?.mrp ?? (originalPrice && originalPrice > salePrice ? originalPrice : null)
+  const gallery = (selected?.photos?.length ? selected.photos : images).filter(Boolean)
+  const about = plainCopy(product?.description)
+  const lede = about.split(/(?<=\.)\s+/)[0] || ''
+  const points = plainCopy(product?.features)
+    .split(/•|·|\n/)
+    .map((part) => part.replace(/^[-–]\s*/, '').trim())
+    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem)$/i.test(part))
+    .slice(0, 6)
 
   // ✅ FIX: Use extractCategory() — always returns plain strings, never objects
   const { categoryId, categoryName } = extractCategory(product)
@@ -462,6 +551,7 @@ export default function ProductDetails() {
     let alive = true
     if (!Number.isFinite(parsedId) || parsedId <= 0) return
     setLoading(true)
+    setVariantIndex(0)
 
     ;(async () => {
       try {
@@ -575,7 +665,7 @@ export default function ProductDetails() {
       window.location.href = `/login?returnUrl=${encodeURIComponent(window.location.href)}`
       return
     }
-    const variantId = Number(product?.variants?.[0]?.variantId ?? 0) || 0
+    const variantId = Number((offers[variantIndex] ?? offers[0])?.id ?? 0) || 0
     setIsAdding(true)
     try {
       await addToCart(parsedId, quantity, variantId || undefined)
@@ -586,7 +676,7 @@ export default function ProductDetails() {
     } finally {
       setIsAdding(false)
     }
-  }, [parsedId, product, quantity, outOfStock, isAdding, showToast])
+  }, [parsedId, offers, variantIndex, quantity, outOfStock, isAdding, showToast])
 
   const handleReviewScroll = useCallback(() => {
     document.getElementById('customer-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -636,81 +726,103 @@ export default function ProductDetails() {
         </div>
       </div>
 
-      {/* Main product section */}
-      <div className="s-py-50">
-        <div className="container-fluid">
-          <div className="max-w-[1720px] mx-auto flex flex-col lg:flex-row gap-10">
+      <div className="nf-pd-wrap">
+        <div className="nf-pd">
+          <DetailGallery key={`${parsedId}-${selected?.id ?? 0}`} images={gallery} name={productName} />
 
-            {/* Gallery */}
-            <div className="w-full lg:w-[58%]">
-              <ProductGallery
-                media={mediaItems}
-                productName={productName}
-                discountPct={discountPercentage > 0 ? `-${discountPercentage}%` : undefined}
-              />
-            </div>
-
-            {/* Product info */}
-            <div className="lg:max-w-[635px] w-full lg:min-h-[700px] flex flex-col gap-4">
-
-              <ProductHeader
-                name={productName}
-                rating={RATING_SUMMARY.average}
-                totalReviews={RATING_SUMMARY.total}
-                price={price}
-                originalPrice={originalPrice}
-                discountPercentage={discountPercentage}
-                stockQty={stockQty}
-                isWishlisted={isWishlisted}
-                onWishlistToggle={handleWishlistToggle}
-                onReviewScroll={handleReviewScroll}
-                isLoadingWishlist={wishlistLoading}
-              />
-
-              <div className="mt-4">
-                <ProductInfo
-                  description={product?.description ?? undefined}
-                  details={product?.details ?? undefined}
-                  features={product?.features ?? undefined}
-                  sizes={variants.sizes}
-                  colors={variants.colors}
-                  // {/* ✅ FIX: pass categoryName (plain string) not categoryId/rawCategory */}
-                  category={categoryName}
-                  sku={String(product?.id ?? parsedId ?? '—')}
-                />
+          <div className="nf-pd-copy">
+            <div className="nf-pd-head">
+              <h1>{productName}</h1>
+              <button
+                type="button"
+                className="nf-pd-share"
+                aria-label={`Share ${productName}`}
+                onClick={() => {
+                  const url = window.location.href
+                  if (navigator.share) {
+                    navigator.share({ title: productName, url }).catch(() => {})
+                    return
+                  }
+                  navigator.clipboard?.writeText(url).then(() => {
+                    showToast({ type: 'success', message: 'Link copied', duration: 2000 })
+                  }).catch(() => {})
+                }}
+              >
+                <LuShare2 size={20} aria-hidden />
+              </button>
+              {points.length ? (
+                <ul className="nf-pd-points">
+                  {points.map((point) => <li key={point}>{point}</li>)}
+                </ul>
+              ) : lede ? <p className="nf-pd-lede">{lede}</p> : null}
+              <div className="nf-pd-priceblock">
+                <p className="nf-pd-sale">{salePrice > 0 ? rupeeAmount(salePrice) : 'Price on request'}</p>
+                {saleMrp ? <p className="nf-pd-mrp">{rupeeAmount(saleMrp)}</p> : null}
+                <p className="nf-pd-tax">MRP (Incl. of all taxes)</p>
               </div>
-
-              <ProductActions
-                quantity={quantity}
-                onQuantityChange={setQuantity}
-                maxQty={maxQty}
-                outOfStock={outOfStock}
-                isAdding={isAdding}
-                isBuyingNow={isBuyingNow}
-                onAddToCart={handleAddToCart}
-              />
-
-              <ShippingBox stockQty={stockQty} />
-
-              <p className="text-sm font-medium flex items-center gap-1.5 mt-4 mb-3">
-                <FaWhatsapp size={16} color="#25d366" />
-                Want to buy in bulk?{' '}
-                <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`I want to buy ${productName} in bulk.`)}`}
-                  target="_blank" rel="noreferrer" className="font-bold underline text-[#2F4A3A]">
-                  Chat with us
-                </a>
-              </p>
-
-              <p className="text-base mt-5 leading-relaxed" style={{ whiteSpace: 'pre-line', color: '#4A4F4B' }}>
-                {product?.description ?? `Experience the epitome of relaxation with our ${productName}. Crafted with plush cushioning and ergonomic design, it offers unparalleled comfort for lounging or reading.`}
-              </p>
             </div>
+
+            {offers.length ? (
+              <div className="nf-pd-variants-wrap">
+                <p className="nf-pd-kicker">Select variant</p>
+                <div className="nf-pd-variants" role="listbox" aria-label="Select variant">
+                  {offers.map((offer, index) => {
+                    const on = index === (offers[variantIndex] ? variantIndex : 0)
+                    return (
+                      <button
+                        key={offer.id || offer.label}
+                        type="button"
+                        className="nf-pd-variant"
+                        role="option"
+                        aria-selected={on}
+                        aria-pressed={on}
+                        onClick={() => setVariantIndex(index)}
+                      >
+                        <span className="nf-pd-variant-size">{offer.label}</span>
+                        <span className="nf-pd-variant-price">{rupeeAmount(offer.price)}</span>
+                        {offer.mrp ? <span className="nf-pd-variant-mrp">{rupeeAmount(offer.mrp)}</span> : null}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="nf-pd-buy">
+              <div className="nf-pd-qty">
+                <button type="button" className="nf-pd-step" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
+                <span>{quantity}</span>
+                <button type="button" className="nf-pd-step" aria-label="Increase quantity" disabled={quantity >= maxQty} onClick={() => setQuantity((value) => Math.min(maxQty, value + 1))}>+</button>
+              </div>
+              <button
+                type="button"
+                className="nf-pd-cart"
+                disabled={outOfStock || isAdding}
+                onClick={handleAddToCart}
+              >
+                {isAdding ? 'Adding…' : 'Add to cart'}
+              </button>
+            </div>
+
+            {about ? (
+              <div className="nf-pd-about">
+                <h2>Product description</h2>
+                <p>{about}</p>
+              </div>
+            ) : null}
+
+            <p className="nf-pd-bulk">
+              <FaWhatsapp size={16} aria-hidden />
+              <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`I want to buy ${productName} in bulk.`)}`} target="_blank" rel="noreferrer">
+                Want to buy in bulk? Chat with us
+              </a>
+            </p>
           </div>
         </div>
       </div>
 
       {/* Reviews */}
-      {!reviewsLoading && (
+      {!reviewsLoading && reviews.length > 0 && (
         <CustomerReviews
           productId={parsedId}
           reviews={reviews}

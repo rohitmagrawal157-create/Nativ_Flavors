@@ -41,7 +41,11 @@ export interface ProductVariant {
   variantId: number;
   sizes:     string[];
   colors:    string[];
-  stock:     number;
+  stock:     number | null;
+  price?:    number;
+  originalPrice?: number;
+  image?:    string;
+  images?:   string[];
 }
 
 export interface ProductDetails {
@@ -196,6 +200,10 @@ type ApiDetailsResp = {
       size?:  string | null;
       color?: string | null;
       stock?: string | number | null;
+      price?: string | number | null;
+      original_price?: string | number | null;
+      image?: string | null;
+      images?: Array<string | null> | null;
     }> | null;
     average_rating?:  number | null;
     total_reviews?:   number | null;
@@ -214,7 +222,11 @@ export async function getProductDetailsById(id: number): Promise<ProductDetails 
       variantId: Number(v.variant_id),
       sizes:     String(v.size  ?? '').split(',').map((s) => s.trim()).filter(Boolean),
       colors:    String(v.color ?? '').split(',').map((c) => c.trim()).filter(Boolean),
-      stock:     Math.max(0, Math.trunc(toNumber(v.stock))),
+      stock:     v.stock == null || v.stock === '' ? null : Math.max(0, Math.trunc(toNumber(v.stock))),
+      price:     v.price != null && v.price !== '' ? toNumber(v.price) : undefined,
+      originalPrice: v.original_price != null && v.original_price !== '' ? toNumber(v.original_price) : undefined,
+      image:     v.image ? normalizeImageUrl(v.image) : undefined,
+      images:    (v.images ?? []).filter(Boolean).map((item) => normalizeImageUrl(item)),
     }));
 
     return {
