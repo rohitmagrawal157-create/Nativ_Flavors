@@ -241,10 +241,23 @@ export async function getProductDetailsById(id: number): Promise<ProductDetails 
       discountPercentage: d.discount_percentage != null && d.discount_percentage !== ''
                             ? toNumber(d.discount_percentage) : undefined,
       date:               d.date ?? undefined,
-      category:           d.category ? { id, name: String(d.category) } : undefined,
+      category: (() => {
+        const raw = d.category as unknown
+        if (!raw) return undefined
+        if (typeof raw === 'object') {
+          const row = raw as { id?: number; name?: string }
+          const name = String(row.name ?? '').trim()
+          if (!name) return undefined
+          return { id: Number(row.id) || 0, name }
+        }
+        const name = String(raw).trim()
+        return name ? { id: 0, name } : undefined
+      })(),
       images,
       variants,
-    };
+      rating: d.average_rating != null && Number(d.average_rating) > 0 ? toNumber(d.average_rating) : undefined,
+      totalReviews: d.total_reviews != null && Number(d.total_reviews) > 0 ? Math.round(toNumber(d.total_reviews)) : undefined,
+    } as ProductDetails & { totalReviews?: number };
   } catch (err) {
     console.error(`[product.api] getProductDetailsById(${id}) failed`, err);
     return null;

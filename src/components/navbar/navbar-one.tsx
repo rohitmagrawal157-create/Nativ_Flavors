@@ -2,24 +2,22 @@
 'use client'
 
 import { API_BASE_URL } from '@/lib/env'
-import { CLAY_FOREST, namedCategoryTone } from '@/lib/brand'
+import { CLAY_FOREST } from '@/lib/brand'
 
 // src/components/navbar/navbar-one.tsx
 // ══════════════════════════════════════════════════════════════════════════════
 //  NavbarOne (Natural Flavor)
-//  • Category bar: sirf links (koi dropdown/mega menu nahi), text ke right mein icon
+//  • Category bar: clean text links (no category icons)
 //  • Live search: debounce, keyboard navigation, recent searches, ARIA combobox
-//  • Mobile: drawer + chips, dono mein seedhe category links
+//  • Mobile: drawer with simple category text links
 // ══════════════════════════════════════════════════════════════════════════════
 
 import { useState, useRef, useEffect, useCallback, useId } from 'react'
 import { Link, useLocation, useNavigate } from '@/lib/router'
 import {
-  LuHeart, LuShoppingBasket, LuSearch, LuMapPin, LuTruck, LuSmartphone,
+  LuHeart, LuShoppingBasket, LuSearch,
   LuX, LuMenu, LuUser, LuClipboardCheck, LuGift, LuLogOut, LuClock, LuTrendingUp,
-  LuBean, LuWheat, LuCookie, LuCoffee, LuSun, LuHeartPulse, LuBoxes, LuLeaf,
 } from 'react-icons/lu'
-import { RiEBike2Line } from 'react-icons/ri'
 
 import SiteLogo from '@/components/brand/site-logo'
 import { getCartCountSync, rotateCartSession } from '../../api/cart.api'
@@ -48,66 +46,6 @@ const FONT_SERIF = 'var(--font-serif)'
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Dept { id: number; name: string }
 interface SearchSuggestion { id: number; name: string; price: string; image: string }
-
-// ── Category icons (naam ke hisaab se; na mile to leaf) ───────────────────────
-function StrokeIcon({ size = 18, className, children }) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {children}
-    </svg>
-  )
-}
-
-function GheeIcon(props) {
-  return (
-    <StrokeIcon {...props}>
-      <path d="M5 9.5h14" />
-      <path d="M6.2 9.5c.7 6 2.4 9 5.8 9s5.1-3 5.8-9" />
-      <path d="M9 9.5V6.8a3 3 0 0 1 6 0v2.7" />
-      <path d="M10 4.5h4" />
-    </StrokeIcon>
-  )
-}
-
-function SweetIcon(props) {
-  return (
-    <StrokeIcon {...props}>
-      <circle cx="12" cy="5.2" r="3" />
-      <path d="M12 8.2V20" />
-      <path d="M8 12.4h8" />
-      <path d="M8.7 15.6h6.6" />
-      <path d="M9.3 18.6h5.4" />
-    </StrokeIcon>
-  )
-}
-
-function JarIcon(props) {
-  return (
-    <StrokeIcon {...props}>
-      <path d="M7 8h10" />
-      <path d="M9 8V5h6v3" />
-      <path d="M8 8v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8" />
-      <path d="M8 13h8" />
-    </StrokeIcon>
-  )
-}
-
-const ICON_RULES: Array<[RegExp, React.ElementType]> = [
-  [/combo|offer|bundle/i, LuBoxes],
-  [/ghee|dairy|butter/i, GheeIcon],
-  [/sweet|jaggery|gud|sugar|honey/i, SweetIcon],
-  [/pickle|achar|chutney/i, JarIcon],
-  [/pulse|dal|lentil|bean/i, LuBean],
-  [/atta|flour|wheat|grain|rice/i, LuWheat],
-  [/tea|coffee/i, LuCoffee],
-  [/breakfast|morning|snack|biscuit|namkeen|cookie/i, LuCookie],
-  [/heat|summer|cool|sharbat/i, LuSun],
-  [/immun|health|wellness|care/i, LuHeartPulse],
-]
-function getCategoryIcon(name: string): React.ElementType {
-  for (const [re, Icon] of ICON_RULES) if (re.test(name)) return Icon
-  return LuLeaf
-}
 
 // ── Local storage helpers ─────────────────────────────────────────────────────
 function getWishlistCountSync(): number {
@@ -223,54 +161,54 @@ const STYLES = `
     background-size: 200% 100%; animation: hcnShim 1.4s infinite linear; border-radius: 6px;
   }
 
-  /* ── Category bar: every name fits, no sideways scroll ─────────────── */
+  /* ── Category bar: text-only professional links ───────────────────── */
   .hcn-catbar-wrap { position: relative; overflow: hidden; background: #2F4A3A; border-bottom: 1px solid #2F4A3A; }
 
   .hcn-catbar {
     display: flex; align-items: center; justify-content: center; flex-wrap: nowrap;
-    list-style: none; margin: 0 auto; padding: 6px 20px; gap: 6px;
-    max-width: 1720px; min-height: 48px; overflow: hidden;
+    list-style: none; margin: 0 auto; padding: 0 24px; gap: 2px;
+    max-width: 1720px; min-height: 46px; overflow: hidden;
   }
   .hcn-catbar li { display: flex; flex: 0 1 auto; min-width: 0; }
 
   .hcn-dept-link {
-    position: relative; z-index: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
-    width: auto; padding: 6px 12px; min-height: 34px; text-align: center; white-space: nowrap;
-    font: 500 13px/1.2 ${FONT}; letter-spacing: 0.01em; color: #fff; background: transparent;
-    transition: color .35s cubic-bezier(.22, 1, .36, 1);
+    position: relative; z-index: 0; display: flex; align-items: center; justify-content: center;
+    width: auto; padding: 12px 16px; min-height: 46px; text-align: center; white-space: nowrap;
+    font: 500 13px/1.2 ${FONT}; letter-spacing: 0.02em; color: rgba(246, 243, 238, 0.92);
+    background: transparent; text-decoration: none;
+    transition: color .2s ease;
   }
   .hcn-dept-link > span { position: relative; z-index: 1; min-width: 0; white-space: nowrap; }
-  .hcn-dept-ico {
-    position: relative; z-index: 1; flex-shrink: 0; color: #fff;
-    transition: color .35s cubic-bezier(.22, 1, .36, 1);
+  .hcn-dept-link::after {
+    content: ''; position: absolute; left: 16px; right: 16px; bottom: 8px; height: 1.5px;
+    background: #C7922E; transform: scaleX(0); transform-origin: center;
+    transition: transform .22s ease;
   }
-  .hcn-dept-link::before {
-    content: ''; position: absolute; z-index: 0; left: 2px; right: 2px; top: 2px; bottom: 2px;
-    border-radius: 999px; background: #fff; transform: scale(.72); opacity: 0;
-    transition: transform .42s cubic-bezier(.2, 1.15, .32, 1), opacity .28s ease;
-  }
-  .hcn-dept-link:hover, .hcn-dept-link.is-active { color: #2F4A3A; }
-  .hcn-dept-link:hover::before, .hcn-dept-link.is-active::before { transform: scale(1); opacity: 1; }
-  .hcn-dept-link:hover .hcn-dept-ico, .hcn-dept-link.is-active .hcn-dept-ico { color: #2F4A3A; }
-  .hcn-dept-link:focus-visible { outline-offset: -4px; border-radius: 8px; }
+  .hcn-dept-link:hover, .hcn-dept-link.is-active { color: #F6F3EE; }
+  .hcn-dept-link:hover::after, .hcn-dept-link.is-active::after { transform: scaleX(1); }
+  .hcn-dept-link:focus-visible { outline: 2px solid #C7922E; outline-offset: -4px; border-radius: 4px; }
   @media (max-width: 1280px) {
-    .hcn-catbar { gap: 2px; padding: 5px 12px; }
-    .hcn-dept-link { padding: 5px 8px; font-size: 12px; gap: 4px; }
+    .hcn-catbar { gap: 0; padding: 0 12px; }
+    .hcn-dept-link { padding: 10px 10px; font-size: 12px; }
+    .hcn-dept-link::after { left: 10px; right: 10px; }
   }
 
-  /* ── Header icon buttons ────────────────────────────────────────────── */
+  /* ── Header icon buttons (icon + label) ─────────────────────────────── */
   .hcn-icon-btn {
-    background: none; border: none; cursor: pointer; padding: 2px 8px; border-radius: 10px;
-    display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 34px;
-    transition: background .15s;
+    background: none; border: none; cursor: pointer; padding: 4px 10px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px;
+    color: ${C.green}; text-decoration: none; transition: background .15s;
   }
   .hcn-icon-btn:hover { background: rgba(47, 74, 58, .08); }
-  .hcn-lbl { font-size: 10px; line-height: 1.2; color: ${C.green}; font-family: ${FONT}; font-weight: 500; }
+  .hcn-icon-btn svg { width: 24px; height: 24px; }
+  .hcn-lbl { font-size: 11px; line-height: 1.2; color: ${C.green}; font-family: ${FONT}; font-weight: 500; }
   .hcn-sign {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px;
     border-radius: 10px; border: none; background: ${C.green}; color: ${C.cream};
-    font: 600 12px ${FONT}; letter-spacing: 0.04em; white-space: nowrap;
+    font: 600 12px ${FONT}; letter-spacing: 0.04em; white-space: nowrap; text-decoration: none;
   }
+  .hcn-sign:hover { background: ${C.greenDark}; }
+  .hcn-sign svg { width: 18px; height: 18px; flex-shrink: 0; }
 
   /* ── Top row: search left, logo centered, actions right ────────────── */
   .hcn-top {
@@ -386,11 +324,12 @@ const STYLES = `
   .hcn-chip:hover, .hcn-chip.is-active { background: ${C.green}; color: ${C.cream}; border-color: ${C.green}; }
 
   .hcn-drawer-link {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 54px;
-    font: 600 15px ${FONT}; color: ${C.green}; border-bottom: 1px solid #F0ECE4; transition: background .14s;
+    display: flex; align-items: center; gap: 12px; padding: 0 18px; min-height: 52px;
+    font: 500 15px ${FONT}; color: ${C.green}; border-bottom: 1px solid #F0ECE4;
+    text-decoration: none; transition: background .14s, color .14s;
   }
-  .hcn-drawer-link:hover, .hcn-drawer-link.is-active { background: rgba(47, 74, 58, .07); }
-  .hcn-drawer-link.is-active { box-shadow: inset 4px 0 0 var(--accent, ${C.green}); }
+  .hcn-drawer-link:hover, .hcn-drawer-link.is-active { background: rgba(47, 74, 58, .07); color: ${C.greenDark}; }
+  .hcn-drawer-link.is-active { box-shadow: inset 3px 0 0 ${C.green}; font-weight: 600; }
 
   /* ── Profile dropdown ───────────────────────────────────────────────── */
   .hcn-profile-drop {
@@ -448,7 +387,7 @@ function WinterOffer() {
   )
 }
 
-function CountBadge({ count }: { count: number }) {
+function CountBadge({ count, floating = false }: { count: number; floating?: boolean }) {
   const [prev, setPrev] = useState(count)
   const [pop, setPop] = useState(false)
   useEffect(() => {
@@ -464,9 +403,21 @@ function CountBadge({ count }: { count: number }) {
       className={pop ? 'hcn-badge-pop' : ''}
       aria-hidden="true"
       style={{
-        position: 'absolute', top: -7, right: -9, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9,
-        background: C.gold, color: C.greenDark, fontSize: 10, fontWeight: 700,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        position: floating ? 'absolute' : 'static',
+        top: floating ? -7 : undefined,
+        right: floating ? -9 : undefined,
+        minWidth: 18,
+        height: 18,
+        marginLeft: floating ? 0 : 2,
+        padding: '0 5px',
+        borderRadius: 9,
+        background: C.gold,
+        color: C.greenDark,
+        fontSize: 10,
+        fontWeight: 700,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
     >
       {count > 99 ? '99+' : count}
@@ -771,17 +722,13 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
 
 // ── Category link (desktop bar) ───────────────────────────────────────────────
 function CategoryLink({ dept, active }: { dept: Dept; active: boolean }) {
-  const Icon = getCategoryIcon(dept.name)
-  const accent = namedCategoryTone(dept.name)?.solid ?? C.green
   return (
     <Link
       to={categoryHref(dept.id, dept.name)}
       className={`hcn-dept-link${active ? ' is-active' : ''}`}
-      style={{ ['--accent' as string]: accent }}
       aria-current={active ? 'page' : undefined}
     >
       <span>{dept.name}</span>
-      <Icon className="hcn-dept-ico" size={18} strokeWidth={1.75} aria-hidden="true" />
     </Link>
   )
 }
@@ -805,7 +752,7 @@ function ProfileDropdown({ user, isOpen, onToggle, onLogout, containerRef }) {
         aria-haspopup="true"
         aria-label="Account menu"
       >
-        <LuUser size={21} color={C.green} strokeWidth={1.75} aria-hidden="true" />
+        <LuUser size={24} color={C.green} strokeWidth={1.75} aria-hidden="true" />
         <span className="hcn-lbl">Account</span>
       </button>
 
@@ -884,8 +831,6 @@ function MobileDrawer({ open, onClose, departments, isCurrent, isAuth, onLogout 
 
         <nav aria-label="Product categories" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain' }}>
           {departments.map((dept) => {
-            const Icon = getCategoryIcon(dept.name)
-            const accent = namedCategoryTone(dept.name)?.solid ?? C.green
             const active = isCurrent(dept)
             return (
               <Link
@@ -893,28 +838,14 @@ function MobileDrawer({ open, onClose, departments, isCurrent, isAuth, onLogout 
                 to={categoryHref(dept.id, dept.name)}
                 onClick={onClose}
                 className={`hcn-drawer-link${active ? ' is-active' : ''}`}
-                style={{ ['--accent' as string]: accent }}
                 aria-current={active ? 'page' : undefined}
               >
                 <span>{dept.name}</span>
-                <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
               </Link>
             )
           })}
         </nav>
 
-        {/* <div style={{ borderTop: `1px solid ${C.border}`, background: '#FAF8F4', padding: '10px 16px', flexShrink: 0 }}>
-          {[
-            { icon: <RiEBike2Line size={15} />, label: 'Fast Delivery Available' },
-            { icon: <LuMapPin size={14} />, label: 'Delivering To Your City' },
-            { icon: <LuTruck size={14} />, label: 'Track Your Order' },
-            { icon: <LuSmartphone size={14} />, label: 'Download Our App' },
-          ].map(({ icon, label }) => (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', fontSize: 13, color: C.text, fontFamily: FONT }}>
-              <span style={{ color: C.green, display: 'flex' }} aria-hidden="true">{icon}</span>{label}
-            </div>
-          ))}
-        </div> */}
       </aside>
     </>
   )
@@ -1139,20 +1070,21 @@ export default function NavbarOne() {
                 />
               ) : (
                 <Link to="/login" className="hcn-sign">
-                  <LuUser size={14} strokeWidth={1.75} aria-hidden="true" />SIGN IN
+                  <LuUser size={18} strokeWidth={1.75} aria-hidden="true" />
+                  SIGN IN
                 </Link>
               )}
               <Link to="/wishlist" className="hcn-icon-btn" aria-label={wishlistLabel}>
                 <div style={{ position: 'relative' }}>
-                  <LuHeart size={18} color={C.green} strokeWidth={1.75} aria-hidden="true" />
-                  <CountBadge count={wishlistCount} />
+                  <LuHeart size={24} color={C.green} strokeWidth={1.75} aria-hidden="true" />
+                  <CountBadge count={wishlistCount} floating />
                 </div>
                 <span className="hcn-lbl">Wishlist</span>
               </Link>
               <Link to="/cart" className="hcn-icon-btn" aria-label={cartLabel}>
                 <div style={{ position: 'relative' }}>
-                  <LuShoppingBasket size={18} color={C.green} strokeWidth={1.75} aria-hidden="true" />
-                  <CountBadge count={cartCount} />
+                  <LuShoppingBasket size={24} color={C.green} strokeWidth={1.75} aria-hidden="true" />
+                  <CountBadge count={cartCount} floating />
                 </div>
                 <span className="hcn-lbl">Cart</span>
               </Link>
@@ -1189,10 +1121,16 @@ export default function NavbarOne() {
             </Link>
             <div className="hcn-mob-actions">
             <Link to="/wishlist" className="hcn-mob-icon" aria-label={wishlistLabel} style={{ color: C.green }}>
-              <div style={{ position: 'relative' }}><LuHeart size={22} strokeWidth={1.75} aria-hidden="true" /><CountBadge count={wishlistCount} /></div>
+              <div style={{ position: 'relative' }}>
+                <LuHeart size={24} strokeWidth={1.75} aria-hidden="true" />
+                <CountBadge count={wishlistCount} floating />
+              </div>
             </Link>
             <Link to="/cart" className="hcn-mob-icon" aria-label={cartLabel} style={{ color: C.green }}>
-              <div style={{ position: 'relative' }}><LuShoppingBasket size={22} strokeWidth={1.75} aria-hidden="true" /><CountBadge count={cartCount} /></div>
+              <div style={{ position: 'relative' }}>
+                <LuShoppingBasket size={24} strokeWidth={1.75} aria-hidden="true" />
+                <CountBadge count={cartCount} floating />
+              </div>
             </Link>
             {isAuth ? (
               <Link to="/my-profile" className="hcn-mob-icon" aria-label="My profile">
@@ -1202,7 +1140,7 @@ export default function NavbarOne() {
               </Link>
             ) : (
               <Link to="/login" className="hcn-mob-icon" aria-label="Sign in" style={{ color: C.green }}>
-                <LuUser size={22} strokeWidth={1.75} aria-hidden="true" />
+                <LuUser size={24} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             )}
             </div>
@@ -1212,27 +1150,6 @@ export default function NavbarOne() {
             <SearchBox variant="mob" />
           </div>
 
-          {/* {departments.length > 0 && (
-            <nav aria-label="Product categories" style={{ padding: '8px 12px 10px', background: C.cream, borderBottom: `1px solid ${C.border}` }}>
-              <div className="hcn-chips">
-                {departments.map((dept) => {
-                  const Icon = getCategoryIcon(dept.name)
-                  const active = isCurrent(dept)
-                  return (
-                    <Link
-                      key={dept.id || dept.name}
-                      to={categoryHref(dept.id, dept.name)}
-                      className={`hcn-chip${active ? ' is-active' : ''}`}
-                      aria-current={active ? 'page' : undefined}
-                    >
-                      {dept.name}
-                      <Icon size={15} strokeWidth={1.9} aria-hidden="true" />
-                    </Link>
-                  )
-                })}
-              </div>
-            </nav>
-          )} */}
         </div>
       </header>
     </>

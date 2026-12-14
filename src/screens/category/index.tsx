@@ -1,28 +1,17 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LuCheck, LuChevronDown, LuHeart } from 'react-icons/lu'
+import { LuCheck, LuChevronDown, LuLayoutList, LuX } from 'react-icons/lu'
 import { API_BASE_URL } from '@/lib/env'
 import { Link, useSearchParams } from '@/lib/router'
-import { addToCart } from '@/api/cart.api'
-import { isWishlisted, toggleWishlist } from '@/api/wishlist.api'
-import { blankPhoto } from '@/lib/blank-photo'
 import NavbarOne from '@/components/navbar/navbar-one'
 import FooterOne from '@/components/footer/footer-one'
 import ScrollToTop from '@/components/scroll-to-top'
+import ProductListingCard, { type ListingCardItem } from '@/components/product/listing-card'
 
 type Cat = { id: number; name: string; image: string }
 
-type Item = {
-  id: number
-  name: string
-  price: number
-  mrp: number | null
-  discount: number | null
-  image: string
-  weight: string
-  features: string[]
-}
+type Item = ListingCardItem
 
 const SORTS = [
   { id: 'listed', label: 'Featured' },
@@ -75,16 +64,30 @@ function money(value: unknown) {
   return Number.isFinite(num) ? num : 0
 }
 
-function rupee(value: number) {
-  return '₹' + Math.round(value).toLocaleString('en-IN')
+function featuresFrom(value: string) {
+  return value
+    .split(/•|·|\n/)
+    .map((part) => part.replace(/^[-–]\s*/, '').trim())
+    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem)$/i.test(part))
+    .slice(0, 2)
 }
 
-function packLabel(details: string, name: string) {
+function packLabel(details: string, name: string, variants: unknown) {
   const net = details.match(/net\s*weight\s*:\s*([^•\n]+)/i)
   let source = net ? net[1].split('(')[0] : ''
   if (!source) {
     const named = [...name.matchAll(/(\d+(?:\.\d+)?)\s*(kg|gm|g|ml|l)\b/gi)]
     if (named.length === 1) source = named[0][0]
+  }
+  if (!source && Array.isArray(variants)) {
+    for (const variant of variants) {
+      if (!variant || typeof variant !== 'object') continue
+      const size = plain((variant as { size?: unknown }).size)
+      if (size && !/^default$/i.test(size) && /(\d+(?:\.\d+)?)\s*(kg|gm|g|ml|l)\b/i.test(size)) {
+        source = size
+        break
+      }
+    }
   }
   const labels: string[] = []
   for (const match of source.matchAll(/(\d+(?:\.\d+)?)\s*(kg|gm|g|ml|l)\b/gi)) {
@@ -93,14 +96,6 @@ function packLabel(details: string, name: string) {
     if (!labels.includes(label)) labels.push(label)
   }
   return labels.join(' / ')
-}
-
-function featuresFrom(value: string) {
-  return value
-    .split(/•|·|\n/)
-    .map((part) => part.replace(/^[-–]\s*/, '').trim())
-    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem)$/i.test(part))
-    .slice(0, 2)
 }
 
 function imageFrom(row: Record<string, unknown>) {
@@ -124,7 +119,14 @@ function toItem(row: Record<string, unknown>): Item | null {
   const price = money(row.price ?? row.product_price)
   const mrpRaw = money(row.original_price ?? row.mrp)
   const mrp = mrpRaw > price && price > 0 ? mrpRaw : null
-  const discount = mrp ? Math.round(((mrp - price) / mrp) * 100) : null
+  const discountPct = Number(row.discount_percentage)
+  const discount = mrp
+    ? Math.round(((mrp - price) / mrp) * 100)
+    : Number.isFinite(discountPct) && discountPct > 0
+      ? Math.round(discountPct)
+      : null
+  const rating = money(row.average_rating ?? row.rating)
+  const reviews = Math.max(0, Math.round(money(row.total_reviews)))
   return {
     id,
     name,
@@ -132,8 +134,10 @@ function toItem(row: Record<string, unknown>): Item | null {
     mrp,
     discount: discount && discount > 0 ? discount : null,
     image: imageFrom(row),
-    weight: packLabel(plain(row.details), name),
-    features: featuresFrom(plain(row.features)),
+    weight: packLabel(plain(row.details), name, row.variants),
+    features: featuresFrom(plain(row.features || row.details)),
+    rating: rating > 0 ? rating : null,
+    reviews: reviews > 0 ? reviews : null,
   }
 }
 
@@ -181,119 +185,6 @@ async function loadShop(id: number) {
   return { cats, items }
 }
 
-function ProductCard({ item }: { item: Item }) {
-  const [wished, setWished] = useState(false)
-  const [busy, setBusy] = useState<null | 'cart' | 'wish'>(null)
-  const [note, setNote] = useState('')
-  const [photo, setPhoto] = useState(item.image || blankPhoto)
-
-  useEffect(() => {
-    const sync = () => setWished(isWishlisted(item.id))
-    sync()
-    window.addEventListener('wishlist:changed', sync)
-    return () => window.removeEventListener('wishlist:changed', sync)
-  }, [item.id])
-
-  useEffect(() => {
-    setPhoto(item.image || blankPhoto)
-  }, [item.image])
-
-  const save = async () => {
-    if (busy) return
-    setBusy('wish')
-    try {
-      const next = await toggleWishlist(item.id)
-      setWished(next.productIds.includes(item.id))
-    } catch {
-      setNote('Could not update wishlist')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const add = async () => {
-    if (busy) return
-    setBusy('cart')
-    setNote('')
-    try {
-      await addToCart(item.id, 1)
-      setNote('Added to cart')
-    } catch {
-      setNote('Could not add to cart')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E6E2DA] bg-white">
-      <div className="relative m-0 aspect-[1/1.08] w-full shrink-0 overflow-hidden bg-[#F3F0EA] p-0 max-[640px]:aspect-square">
-        {item.discount ? (
-          <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-[#E5F2E8] px-2 py-1 text-xs font-semibold text-forest">{item.discount}% off</span>
-        ) : null}
-        <Link to={`/product-details/${item.id}`} className="absolute inset-0 m-0 block p-0" aria-label={item.name}>
-          <img
-            src={photo}
-            alt=""
-            className="absolute inset-0 block h-full w-full object-cover"
-            style={{ width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover' }}
-            onError={() => setPhoto(blankPhoto)}
-          />
-        </Link>
-        <button
-          type="button"
-          className="absolute top-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E0D8] bg-white text-forest focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric disabled:cursor-wait disabled:opacity-60"
-          aria-label={wished ? `Remove ${item.name} from wishlist` : `Save ${item.name} to wishlist`}
-          aria-pressed={wished}
-          disabled={busy === 'wish'}
-          onClick={save}
-        >
-          <LuHeart size={16} strokeWidth={1.75} fill={wished ? 'currentColor' : 'none'} aria-hidden />
-        </button>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 px-3 pt-3 pb-2.5 max-[640px]:px-2.5 max-[640px]:pt-2.5">
-        <h3 className="m-0 line-clamp-2" style={{ height: '2.5em', fontSize: 15, lineHeight: 1.25, fontFamily: 'var(--font-sans)', fontWeight: 600, color: '#243028' }}>
-          <Link to={`/product-details/${item.id}`} className="text-inherit no-underline">{item.name}</Link>
-        </h3>
-        <ul className="m-0 flex h-[2.5em] list-none flex-col gap-px p-0 max-[640px]:hidden" aria-label={item.features.length ? 'Features' : undefined}>
-          {item.features.map((feature) => (
-            <li key={feature} className="relative truncate pl-3 text-xs leading-snug text-ink before:absolute before:top-[0.45em] before:left-0 before:h-[5px] before:w-[5px] before:rounded-full before:bg-forest before:content-['']">
-              {feature}
-            </li>
-          ))}
-        </ul>
-        <p className="m-0 mt-0.5 flex h-7 items-baseline gap-2 max-[640px]:gap-1.5">
-          <span className="text-[22px] font-bold tracking-tight text-forest max-[640px]:text-lg">{item.price > 0 ? rupee(item.price) : 'Price on request'}</span>
-          {item.mrp ? <span className="text-sm font-medium text-stone line-through max-[640px]:text-xs">{rupee(item.mrp)}</span> : null}
-        </p>
-        <div className={item.weight ? 'mt-auto flex h-11 flex-row items-center gap-2 max-[640px]:h-10' : 'mt-auto'}>
-          {item.weight ? <span className="flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] border border-[#E4E0D8] bg-white px-2 text-center text-sm font-medium text-forest max-[640px]:h-10 max-[640px]:text-xs">{item.weight}</span> : null}
-          <button
-            type="button"
-            className={item.weight
-              ? 'h-11 w-[92px] shrink-0 rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10 max-[640px]:w-16'
-              : 'h-11 w-full rounded-[10px] border-0 font-sans text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-turmeric max-[640px]:h-10'}
-            style={{
-              backgroundColor: '#2F4A3A',
-              color: '#F6F3EE',
-              fontWeight: 600,
-              padding: 0,
-              cursor: busy === 'cart' ? 'wait' : 'pointer',
-              opacity: busy === 'cart' ? 0.7 : 1,
-            }}
-            disabled={busy === 'cart'}
-            onClick={add}
-            aria-label={`Add ${item.name} to cart`}
-          >
-            {note === 'Added to cart' ? 'Added' : 'Add'}
-          </button>
-        </div>
-        {note && note !== 'Added to cart' ? <p className="m-0 text-xs text-husk">{note}</p> : null}
-      </div>
-    </article>
-  )
-}
-
 export default function CategoryPage() {
   const [params] = useSearchParams()
   const id = Number(params.get('id') || 0)
@@ -303,6 +194,9 @@ export default function CategoryPage() {
   const [failed, setFailed] = useState(false)
   const [sort, setSort] = useState('listed')
   const [sortOpen, setSortOpen] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [priceMin, setPriceMin] = useState(0)
+  const [priceMax, setPriceMax] = useState(0)
   const sortRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -311,11 +205,17 @@ export default function CategoryPage() {
     setFailed(false)
     setSort('listed')
     setSortOpen(false)
+    setFilterOpen(false)
     loadShop(id)
       .then((result) => {
         if (!alive) return
         setCats(result.cats)
         setItems(result.items)
+        const prices = result.items.map((item) => item.price).filter((price) => price > 0)
+        const low = prices.length ? Math.floor(Math.min(...prices)) : 0
+        const high = prices.length ? Math.ceil(Math.max(...prices)) : 0
+        setPriceMin(low)
+        setPriceMax(high)
         setFailed(!result.cats.some((cat) => cat.id === id))
       })
       .catch(() => {
@@ -344,20 +244,49 @@ export default function CategoryPage() {
     }
   }, [sortOpen])
 
+  useEffect(() => {
+    if (!filterOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFilterOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [filterOpen])
+
+  const priceBounds = useMemo(() => {
+    const prices = items.map((item) => item.price).filter((price) => price > 0)
+    if (!prices.length) return { low: 0, high: 0 }
+    return { low: Math.floor(Math.min(...prices)), high: Math.ceil(Math.max(...prices)) }
+  }, [items])
+
   const shown = useMemo(() => {
-    const list = [...items]
+    const list = items.filter((item) => {
+      if (priceBounds.high <= 0) return true
+      return item.price >= priceMin && item.price <= priceMax
+    })
     if (sort === 'low') list.sort((a, b) => a.price - b.price)
     if (sort === 'high') list.sort((a, b) => b.price - a.price)
     if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'za') list.sort((a, b) => b.name.localeCompare(a.name))
     return list
-  }, [items, sort])
+  }, [items, sort, priceMin, priceMax, priceBounds.high])
 
   const current = cats.find((cat) => cat.id === id)
   const sortLabel = SORTS.find((option) => option.id === sort)?.label || 'Featured'
   const countLabel = loading
     ? 'Loading'
     : `${shown.length} ${shown.length === 1 ? 'product' : 'products'}`
+  const priceFilterActive = priceBounds.high > 0 && (priceMin > priceBounds.low || priceMax < priceBounds.high)
+
+  const resetPrice = () => {
+    setPriceMin(priceBounds.low)
+    setPriceMax(priceBounds.high)
+  }
 
   return (
     <div className="w-full overflow-x-clip bg-milk font-sans text-ink">
@@ -373,18 +302,130 @@ export default function CategoryPage() {
             referrerPolicy="no-referrer"
           />
         ) : null}
-        <div className="nf-cat-banner-copy">
+      </div>
+
+      <div className={`nf-plp mx-auto w-full max-w-[1520px]${filterOpen ? ' is-filter-open' : ''}`}>
+        <aside
+          id="nf-plp-filter-panel"
+          className={`nf-plp-filter${filterOpen ? ' is-open' : ''}`}
+          aria-label="Product filters"
+        >
+          <div className="nf-plp-filter-bar">
+            <div>
+              <p className="nf-plp-filter-kicker">Refine</p>
+              <h2>Filters</h2>
+            </div>
+            <button
+              type="button"
+              className="nf-plp-filter-close"
+              aria-label="Close filters"
+              onClick={() => setFilterOpen(false)}
+            >
+              <LuX size={20} strokeWidth={1.75} aria-hidden />
+            </button>
+          </div>
+
+          <div className="nf-plp-filter-body">
+            <section className="nf-plp-filter-block" aria-labelledby="nf-plp-filter-price">
+              <div className="nf-plp-filter-price-head">
+                <h3 id="nf-plp-filter-price">Price</h3>
+                {priceFilterActive ? (
+                  <button type="button" className="nf-plp-filter-reset" onClick={resetPrice}>
+                    Reset
+                  </button>
+                ) : null}
+              </div>
+              {priceBounds.high > 0 ? (
+                <div className="nf-plp-price-inputs">
+                  <label>
+                    <span>From</span>
+                    <input
+                      type="number"
+                      min={priceBounds.low}
+                      max={priceMax}
+                      value={priceMin}
+                      onChange={(event) => {
+                        const next = Number(event.target.value)
+                        if (!Number.isFinite(next)) return
+                        setPriceMin(Math.min(Math.max(next, priceBounds.low), priceMax))
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <span>To</span>
+                    <input
+                      type="number"
+                      min={priceMin}
+                      max={priceBounds.high}
+                      value={priceMax}
+                      onChange={(event) => {
+                        const next = Number(event.target.value)
+                        if (!Number.isFinite(next)) return
+                        setPriceMax(Math.max(Math.min(next, priceBounds.high), priceMin))
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <p className="nf-plp-filter-empty">Price filter available once products load.</p>
+              )}
+            </section>
+
+            <section className="nf-plp-filter-block" aria-labelledby="nf-plp-filter-cats">
+              <h3 id="nf-plp-filter-cats">Categories</h3>
+              <nav className="nf-plp-filter-cats" aria-label="Product categories">
+                {cats.length === 0 ? (
+                  <p className="nf-plp-filter-empty">{loading ? 'Loading categories…' : 'No categories found.'}</p>
+                ) : (
+                  cats.map((cat) => {
+                    const on = cat.id === id
+                    return (
+                      <Link
+                        key={cat.id}
+                        to={`/category?id=${cat.id}`}
+                        className={`nf-plp-filter-link${on ? ' is-active' : ''}`}
+                        aria-current={on ? 'page' : undefined}
+                        onClick={() => setFilterOpen(false)}
+                      >
+                        <span>{cat.name}</span>
+                        {on ? <LuCheck size={16} aria-hidden /> : null}
+                      </Link>
+                    )
+                  })
+                )}
+              </nav>
+            </section>
+          </div>
+        </aside>
+
+        {filterOpen ? (
+          <button
+            type="button"
+            className="nf-plp-filter-backdrop"
+            aria-label="Close filters"
+            onClick={() => setFilterOpen(false)}
+          />
+        ) : null}
+
+        <div className="nf-plp-main">
           <div className="nf-cat-banner-title">
             <p>Shop</p>
             <h1>{current?.name || (loading ? 'Loading' : 'Category')}</h1>
           </div>
-        </div>
-      </div>
-
-      <div className="nf-plp mx-auto w-full max-w-[1520px]">
-        <div className="nf-plp-main">
           <div className="nf-plp-head">
-            <p className="nf-plp-count">{countLabel}</p>
+            <div className="nf-plp-head-left">
+              <button
+                type="button"
+                className="nf-plp-filter-btn"
+                aria-expanded={filterOpen}
+                aria-controls="nf-plp-filter-panel"
+                onClick={() => setFilterOpen((open) => !open)}
+              >
+                <LuLayoutList size={18} strokeWidth={1.75} aria-hidden />
+                <span>Filters</span>
+              </button>
+              <p className="nf-plp-count">{countLabel}</p>
+            </div>
             <div className="nf-plp-sort" ref={sortRef}>
               <span className="nf-plp-sort-label">Sort</span>
               <button
@@ -432,10 +473,14 @@ export default function CategoryPage() {
               ))}
             </div>
           ) : shown.length === 0 ? (
-            <p className="m-0">No products in this category yet.</p>
+            <p className="m-0">
+              {items.length > 0
+                ? 'No products match the selected price filter.'
+                : 'No products in this category yet.'}
+            </p>
           ) : (
             <div className="nf-plp-grid">
-              {shown.map((item) => <ProductCard key={item.id} item={item} />)}
+              {shown.map((item) => <ProductListingCard key={item.id} item={item} />)}
             </div>
           )}
         </div>

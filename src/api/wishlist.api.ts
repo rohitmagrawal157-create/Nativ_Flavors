@@ -67,6 +67,25 @@ export interface WishlistState {
 
 const ID_MAP_KEY      = 'wishlist_id_map_v1'   // { "product_id": wishlist_id }
 const PRODUCT_IDS_KEY = 'wishlist_ids_v1'       // [product_id, ...]
+const MAX_ID_KEY      = 'wishlist_max_id_v1'    // highest known wishlist_id
+
+const WISHLIST_URL = `${API_BASE_URL}/api/wishlist`
+
+function readMaxWishlistId(): number {
+  try {
+    const n = Number(localStorage.getItem(MAX_ID_KEY) || 0)
+    return Number.isFinite(n) && n > 0 ? n : 0
+  } catch {
+    return 0
+  }
+}
+
+function saveMaxWishlistId(id: number): void {
+  try {
+    const prev = readMaxWishlistId()
+    if (id > prev) localStorage.setItem(MAX_ID_KEY, String(id))
+  } catch { /* quota */ }
+}
 
 // ─── localStorage helpers ─────────────────────────────────────────────────────
 
@@ -168,26 +187,128 @@ function mapItem(item: WishlistItem): Product {
   } as Product
 }
 
+function moneyLabel(value: unknown): string {
+  const raw = parseFloat(String(value ?? '0').replace(/[^0-9.]/g, ''))
+  if (!Number.isFinite(raw) || raw <= 0) return '₹0'
+  return '₹' + raw.toLocaleString('en-IN')
+}
+
+function imageFromProductRow(row: Record<string, unknown>): string {
+  if (Array.isArray(row.images) && row.images.length) {
+    return normalizeImageUrl(row.images[0])
+  }
+  return normalizeImageUrl(row.image_url || row.image || row.product_image || '')
+}
+
+/**
+ * Hostinger GET /api/wishlist crashes when items exist
+ * ("undefined relationship [images]"). Fall back to /api/products.
+ */
+async function enrichFromCatalog(productIds: number[]): Promise<Product[]> {
+  if (!productIds.length) return []
+  try {
+    const res = await apiClient.get<any>(`${API_BASE_URL}/api/products`, {
+      headers: { Accept: 'application/json' },
+    } as any)
+    const rows: Record<string, unknown>[] = Array.isArray(res.data?.data)
+      ? res.data.data
+      : Array.isArray(res.data)
+        ? res.data
+        : []
+    const byId = new Map<number, Record<string, unknown>>()
+    for (const row of rows) {
+      const id = Number(row.product_id ?? row.id)
+      if (id > 0) byId.set(id, row)
+    }
+    return productIds.map((id) => {
+      const row = byId.get(id)
+      if (!row) {
+        return {
+          id,
+          name: `Product #${id}`,
+          price: '₹0',
+          image: '',
+          tag: '',
+        } as Product
+      }
+      return {
+        id,
+        name: String(row.name || `Product #${id}`),
+        price: moneyLabel(row.price ?? row.product_price),
+        image: imageFromProductRow(row),
+        tag: String(row.category ?? row.tag ?? ''),
+        originalPrice: moneyLabel(row.original_price ?? row.mrp),
+        discount: Number(row.discount_percentage) || undefined,
+      } as Product
+    })
+  } catch {
+    return productIds.map((id) => ({
+      id,
+      name: `Product #${id}`,
+      price: '₹0',
+      image: '',
+      tag: '',
+    }) as Product)
+  }
+}
+
+function isImagesRelationError(err: unknown): boolean {
+  const data = (err as { response?: { data?: { error?: string; message?: string } }; message?: string })?.response?.data
+  const text = String(data?.error || data?.message || (err as { message?: string })?.message || '')
+  return /undefined relationship \[images\]/i.test(text) || /relationship \[images\]/i.test(text)
+}
+
+/**
+ * POST /api/wishlist does not return wishlist_id, and GET crashes when items exist.
+ * Discover the row id by deleting the new auto-increment id, then re-adding.
+ */
+async function discoverWishlistIdAfterAdd(
+  productId: number,
+  headers: Record<string, string>,
+): Promise<number> {
+  const start = Math.max(readMaxWishlistId(), ...Object.values(readIdMap()), 0) + 1
+  for (let wid = start; wid < start + 12; wid += 1) {
+    try {
+      await apiClient.delete(`${WISHLIST_URL}/${wid}`, { headers } as any)
+      // Deleted the new row — recreate so the heart stays saved, then map the new id.
+      await apiClient.post(WISHLIST_URL, { product_id: productId }, { headers } as any)
+      const nextId = wid + 1
+      saveMaxWishlistId(nextId)
+      return nextId
+    } catch {
+      // not this id
+    }
+  }
+  return 0
+}
+
 // ─── GET /api/wishlist ────────────────────────────────────────────────────────
 
 /**
  * Fetches the wishlist from the server and syncs localStorage.
  * FIX-A4: Does NOT dispatch wishlist:changed — only user-action callers do that.
- * This prevents the feedback loop:
- *   UI listens to wishlist:changed → calls loadWishlist → calls getWishlist
- *   → getWishlist dispatches wishlist:changed → infinite loop.
+ *
+ * Backend note: GET /api/wishlist returns 500 when the list is non-empty
+ * (Product.images relation missing). In that case we keep local product ids
+ * and enrich cards from GET /api/products.
  */
 export async function getWishlist(): Promise<WishlistState> {
   if (!localStorage.getItem('access_token')) {
-    // Not logged in — return whatever is in localStorage (may be stale/empty)
-    return { productIds: readProductIds(), products: [] }
+    const productIds = readProductIds()
+    return { productIds, products: await enrichFromCatalog(productIds) }
   }
 
   const headers = buildAuthHeaders()
 
   try {
-    const res     = await apiClient.get<any>('/api/wishlist', { headers } as any)
+    const res     = await apiClient.get<any>(WISHLIST_URL, { headers } as any)
     const payload = res.data
+
+    if (payload?.status === false) {
+      throw Object.assign(new Error(String(payload.error || payload.message || 'Wishlist failed')), {
+        response: { data: payload },
+      })
+    }
 
     // Handle: { status, data: [...] } OR direct array
     const items: WishlistItem[] = Array.isArray(payload?.data)
@@ -204,16 +325,32 @@ export async function getWishlist(): Promise<WishlistState> {
     for (const item of items) {
       const wid = Number(item.wishlist_id ?? (item as any).id ?? 0)
       const pid = Number(item.product_id  ?? (item as any).productId ?? 0)
-      if (pid > 0 && wid > 0) idMap[String(pid)] = wid
+      if (pid > 0 && wid > 0) {
+        idMap[String(pid)] = wid
+        saveMaxWishlistId(wid)
+      }
     }
     saveIdMap(idMap)
     saveProductIds(productIds)
 
-    return { productIds, products }
+    // Empty list from API is authoritative.
+    if (!productIds.length) {
+      return { productIds: [], products: [] }
+    }
+
+    // Prefer catalog images when API rows lack usable image URLs.
+    const needsEnrich = products.some((p) => !p.image)
+    return {
+      productIds,
+      products: needsEnrich ? await enrichFromCatalog(productIds) : products,
+    }
   } catch (err: any) {
     console.error('[wishlist] getWishlist failed:', err?.response?.data ?? err?.message)
-    // Return localStorage state so UI doesn't go blank on network error
-    return { productIds: readProductIds(), products: [] }
+    const productIds = readProductIds()
+    if (isImagesRelationError(err) || productIds.length) {
+      return { productIds, products: await enrichFromCatalog(productIds) }
+    }
+    return { productIds, products: [] }
   }
 }
 
@@ -225,38 +362,46 @@ export async function addToWishlist(productId: number): Promise<WishlistState> {
 
   // Optimistic update — heart icon flips to filled instantly (0ms)
   const prevIds = readProductIds()
-  if (!prevIds.includes(pid)) {
+  const alreadyLocal = prevIds.includes(pid)
+  if (!alreadyLocal) {
     saveProductIds([...prevIds, pid])
     notifyWishlistChanged()
   }
 
   try {
     const res = await apiClient.post(
-      '/api/wishlist',
+      WISHLIST_URL,
       { product_id: pid },
       { headers } as any,
     )
 
+    if (res.data?.status === false) {
+      throw new Error(String(res.data?.message || res.data?.error || 'Could not add to wishlist'))
+    }
+
     // Extract wishlist_id from POST response to avoid an extra GET call
     const responseData = res.data?.data ?? res.data
-    const wishlistId   = Number(
+    let wishlistId   = Number(
       responseData?.wishlist_id ?? responseData?.id ??
-      res.data?.wishlist_id     ?? res.data?.id ?? 0
+      res.data?.wishlist_id     ?? res.data?.id ??
+      readIdMap()[String(pid)] ?? 0
     )
 
+    // GET /api/wishlist crashes when non-empty, so discover id only for new adds.
+    if (wishlistId <= 0 && !alreadyLocal) {
+      wishlistId = await discoverWishlistIdAfterAdd(pid, headers)
+    }
+
     if (wishlistId > 0) {
-      // FIX-A2: We have the wishlist_id — save it and skip the background GET
       const map = readIdMap()
       map[String(pid)] = wishlistId
       saveIdMap(map)
-      return { productIds: readProductIds(), products: [] }
+      saveMaxWishlistId(wishlistId)
     }
 
-    // POST response didn't include wishlist_id — fetch to get it
-    // (only this fallback path makes a second network call)
-    const fresh = await getWishlist()
+    const products = await enrichFromCatalog(readProductIds())
     notifyWishlistChanged()
-    return fresh
+    return { productIds: readProductIds(), products }
   } catch (err: any) {
     console.error('[wishlist] addToWishlist failed:', err?.response?.data ?? err?.message)
     // Revert optimistic add
@@ -294,15 +439,16 @@ export async function removeFromWishlist(productId: number): Promise<WishlistSta
   }
 
   try {
-    await apiClient.delete(`/api/wishlist/${wishlistId}`, { headers } as any)
+    await apiClient.delete(`${WISHLIST_URL}/${wishlistId}`, { headers } as any)
 
     // Clean up idMap
     const map = readIdMap()
     delete map[String(pid)]
     saveIdMap(map)
+    saveMaxWishlistId(wishlistId)
 
-    // Return current local state — already correct from optimistic update
-    return { productIds: readProductIds(), products: [] }
+    const products = await enrichFromCatalog(readProductIds())
+    return { productIds: readProductIds(), products }
   } catch (err: any) {
     console.error('[wishlist] removeFromWishlist failed:', err?.response?.data ?? err?.message)
     // Revert: put it back

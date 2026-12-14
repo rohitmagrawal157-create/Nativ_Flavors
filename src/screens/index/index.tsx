@@ -19,7 +19,7 @@ function Index() {
        
       
         <NewProducts />
-        <ProductCategorySlider />
+        {/* <ProductCategorySlider /> */}
         <TrendsYouMayLike />
         <CustomerReviews />
       </HomeMotion>

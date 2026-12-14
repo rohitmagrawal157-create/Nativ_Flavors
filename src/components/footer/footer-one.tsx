@@ -70,7 +70,7 @@ export default function FooterOne() {
           </nav>
 
           <Link to="/" aria-label="Native Flavours home" className="nf-footer-logo">
-            <SiteLogo size={120} />
+            <SiteLogo size={200} />
           </Link>
 
           <div className="nf-footer-legal">

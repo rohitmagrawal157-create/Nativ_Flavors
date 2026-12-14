@@ -32,6 +32,7 @@ export interface ProductDetails {
   image: string;
   tag?: string;
   rating?: number;
+  totalReviews?: number;
   description?: string;
   details?: string;
   features?: string;

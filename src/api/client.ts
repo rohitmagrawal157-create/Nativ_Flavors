@@ -94,10 +94,20 @@ apiClient.interceptors.response.use(
       window.location.assign('/login');
     }
 
-    const message =
-      typeof (data as any)?.message === 'string'
-        ? (data as any).message
-        : error.message || 'Request failed';
+    const payload = data as { message?: unknown; error?: unknown } | undefined
+    let message =
+      typeof payload?.message === 'string' && payload.message.trim()
+        ? payload.message
+        : typeof payload?.error === 'string' && payload.error.trim()
+          ? payload.error
+          : error.message || 'Request failed'
+
+    // Hostinger register DB: email column is short (~20 chars). Surface a clear reason.
+    if (/Data too long for column 'email'/i.test(message)) {
+      message = 'Email is too long for the server (max about 20 characters). Please use a shorter email.'
+    } else if (/Data too long for column/i.test(message)) {
+      message = 'One of the fields is too long for the server. Please shorten it and try again.'
+    }
 
     return Promise.reject(new ApiError(message, status, data));
   },

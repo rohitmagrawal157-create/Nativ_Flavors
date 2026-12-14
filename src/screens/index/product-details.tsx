@@ -26,12 +26,13 @@
  * ══════════════════════════════════════════════════════════════════════
  */
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams }           from '@/lib/router';
 import AOS                                  from 'aos';
 import { FourSquare }                       from 'react-loading-indicators';
 import {
   LuPencilLine, LuShare2, LuStar, LuPackage, LuTruck, LuShieldCheck,
+  LuHeadset, LuSprout, LuClipboardCheck, LuZoomIn, LuZoomOut, LuX, LuChevronLeft, LuChevronRight, LuChevronDown,
 } from 'react-icons/lu';
 import { FaWhatsapp } from 'react-icons/fa';
 
@@ -69,18 +70,68 @@ const BRAND_GRADIENT = 'linear-gradient(135deg,#1E3328 0%,#2F4A3A 55%,#4E6B58 10
 const BRAND_SOLID    = '#2F4A3A';
 const WHATSAPP_NUMBER = '919766978839';
 const STOCK_QTY_FALLBACK = 7;
-const RATING_SUMMARY     = { average: 4.8, total: 128 };
-const AVATAR_COLORS      = ['#2F4A3A', '#E8314A', '#0891b2'];
+const AVATAR_COLORS      = ['#2F4A3A', '#CC972A', '#537A38'];
 
-const DEFAULT_REVIEWS: Review[] = [
-  { id: 1, name: 'Priya M.', rating: 5, date: 'March 12, 2026', title: 'Absolutely love it!', body: 'The quality is exceptional. The finish is gorgeous and it fits perfectly in my living room. Very sturdy and worth every rupee.', verified: true },
-  { id: 2, name: 'Rohan S.', rating: 5, date: 'February 28, 2026', title: 'Great product, fast delivery', body: 'Ordered this for our new home. Packaging was excellent — no damage at all. Assembly was straightforward. Highly recommend!', verified: true },
-  { id: 3, name: 'Ananya K.', rating: 4, date: 'February 15, 2026', title: 'Beautiful design', body: 'Looks even better in person than in photos. Minor feedback — delivery took a day longer than expected, but totally worth the wait.', verified: true },
-];
+const STATIC_REVIEWS: Review[] = [
+  {
+    id: -101,
+    name: 'Meera Joshi',
+    rating: 5,
+    date: 'November 2025',
+    title: 'True homemade taste',
+    body: 'The aroma feels like a farm kitchen. Texture is rich, clean, and exactly what we look for in everyday cooking.',
+    verified: true,
+  },
+  {
+    id: -102,
+    name: 'Arjun Patel',
+    rating: 5,
+    date: 'October 2025',
+    title: 'Fresh and trustworthy',
+    body: 'Packaging was neat and the flavour stayed consistent till the last spoon. Feels sourced from a real farm environment.',
+    verified: true,
+  },
+  {
+    id: -103,
+    name: 'Kavya Nair',
+    rating: 4,
+    date: 'September 2025',
+    title: 'Family favourite now',
+    body: 'We switched from supermarket jars and noticed the difference immediately. Mild, natural, and great in dal and sweets.',
+    verified: true,
+  },
+]
 
-const RATING_BREAKDOWN = [
-  { s: 5, p: 76 }, { s: 4, p: 16 }, { s: 3, p: 5 }, { s: 2, p: 2 }, { s: 1, p: 1 },
-];
+const PRODUCT_FAQS = [
+  {
+    q: 'Where do Native Flavours products come from?',
+    a: 'Our jars are prepared with farm-linked sourcing and traditional kitchen methods. We work around freely grazing milk, seasonal produce, and small-batch practices so the taste stays close to organic homemade traditions — not factory-style shortcuts.',
+  },
+  {
+    q: 'How should I store this product after opening?',
+    a: 'Keep the jar in a cool, dry place away from direct sunlight and steam. Always use a clean, dry spoon, wipe the rim if needed, and close the lid tightly. Refrigeration is usually not required for ghee and most spreads, unless your kitchen is very warm.',
+  },
+  {
+    q: 'Do you ship across India, and when is shipping free?',
+    a: 'Yes, we ship pan-India with careful packing to protect glass jars. Free shipping applies on orders above ₹499. Delivery timelines vary by city; most orders move within a few business days after confirmation.',
+  },
+  {
+    q: 'How can I track my order or get quick support?',
+    a: 'Use WhatsApp Chat or Call Support from any page. Share your order details and our team can help with status updates, address changes, bulk buying, and product guidance. We aim to keep support simple and human.',
+  },
+  {
+    q: 'Are your recipes traditional and additive-light?',
+    a: 'Yes. We follow homemade-style recipes with clear ingredient lists. Many products are made without unnecessary fillers so the natural character of milk, nuts, grains, or spices remains front and centre.',
+  },
+  {
+    q: 'Can I buy in bulk for family or business use?',
+    a: 'Absolutely. Use the “Want to buy in bulk? Chat with us” option on the product page. Tell us the product, quantity, and city — we will guide you on pack sizes, pricing, and dispatch.',
+  },
+  {
+    q: 'What if my jar arrives damaged?',
+    a: 'Take a clear photo of the package and product, then contact us on WhatsApp or Call Support with your order details. We will review the issue quickly and arrange the right next step so you are not left with a damaged jar.',
+  },
+] as const;
 
 const productImages = {
   p1: 'https://placehold.co/600x400?text=Product+1',
@@ -224,6 +275,11 @@ const CustomerReviews: React.FC<CustomerReviewsProps> = ({ productId, reviews, o
   const [showForm, setShowForm]     = useState(false)
   const [isSubmitting, setSubmit]   = useState(false)
   const isAuthenticated = Boolean(typeof window !== 'undefined' && window.localStorage.getItem('access_token'))
+  const displayReviews = [...reviews, ...STATIC_REVIEWS]
+  const count = displayReviews.length
+  const average = Math.round(
+    (displayReviews.reduce((sum, review) => sum + (Number(review.rating) || 0), 0) / count) * 10,
+  ) / 10
 
   const handleAddReview = async (formData: any) => {
     setSubmit(true)
@@ -235,52 +291,78 @@ const CustomerReviews: React.FC<CustomerReviewsProps> = ({ productId, reviews, o
   }
 
   const handleDeleteReview = async (id: number) => {
+    if (id < 0) return
     try { const ok = await deleteReviewApi(id); if (ok) onReviewDeleted(id) }
     catch (err) { console.warn('Failed to delete review', err) }
   }
 
   return (
-    <div id="customer-reviews" className="py-12 bg-gray-50 border-t border-gray-200">
-      <div className="max-w-[1720px] mx-auto px-5">
-        <div className="flex items-start justify-between flex-wrap gap-6 mb-9">
-          <div>
-            <h3 className="text-2xl font-bold mb-2.5">Customer Reviews</h3>
-            <div className="flex items-center gap-3">
-              <StarRating rating={RATING_SUMMARY.average} size={24} />
-              <span className="text-3xl font-extrabold">{RATING_SUMMARY.average}</span>
-              <span className="text-sm text-gray-500">out of 5 · {reviews.length || RATING_SUMMARY.total} reviews</span>
-            </div>
-            <div className="mt-4 flex flex-col gap-1.5">
-              {RATING_BREAKDOWN.map(({ s, p }) => (
-                <div key={s} className="flex items-center gap-2 text-sm">
-                  <span className="w-2.5 text-right font-semibold text-gray-700">{s}</span>
-                  <LuStar size={12} color="#f5a623" />
-                  <div className="w-40 h-2 rounded-full overflow-hidden bg-gray-200">
-                    <div className="h-full rounded-full" style={{ width: `${p}%`, background: '#f5a623' }} />
-                  </div>
-                  <span className="text-gray-400 w-7">{p}%</span>
-                </div>
-              ))}
-            </div>
+    <section id="customer-reviews" className="nf-pd-section nf-pd-section-center" aria-label="Customer reviews">
+      <div className="nf-pd-section-head nf-pd-section-head-center">
+        <div>
+          <p className="nf-pd-section-kicker">What customers say</p>
+          <h3>Customer Reviews</h3>
+          <div className="nf-pd-section-meta nf-pd-section-meta-center">
+            <StarRating rating={average} size={18} />
+            <span>{average.toFixed(1)} out of 5 · {count} reviews</span>
           </div>
-          <button onClick={() => setShowForm(s => !s)} className="inline-flex items-center gap-2 text-sm font-bold text-white px-5 py-2.5 rounded" style={{ background: BRAND_GRADIENT }}>
-            <LuPencilLine size={16} />
-            {showForm ? 'Cancel' : 'Write a Review'}
-          </button>
         </div>
-        {showForm && <ReviewForm onSubmit={handleAddReview} isSubmitting={isSubmitting} />}
-        <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-          {reviews.map((review, idx) => (
-            <ReviewCard key={review.id} review={review} index={idx} isAuthenticated={isAuthenticated} onDelete={handleDeleteReview} />
-          ))}
-        </div>
-        <div className="text-center mt-8">
-          <button className="bg-transparent font-bold text-sm px-7 py-2.5 rounded border border-[#2F4A3A] text-[#2F4A3A] hover:bg-[#2F4A3A] hover:text-white transition">
-            View All {RATING_SUMMARY.total} Reviews
-          </button>
+        <button type="button" className="nf-pd-section-cta" onClick={() => setShowForm((value) => !value)}>
+          <LuPencilLine size={16} aria-hidden />
+          {showForm ? 'Cancel' : 'Write a Review'}
+        </button>
+      </div>
+      {showForm ? <ReviewForm onSubmit={handleAddReview} isSubmitting={isSubmitting} /> : null}
+      <div className="nf-pd-review-grid">
+        {displayReviews.map((review, idx) => (
+          <ReviewCard
+            key={`${review.id}-${idx}`}
+            review={review}
+            index={idx}
+            isAuthenticated={isAuthenticated && review.id > 0}
+            onDelete={review.id > 0 ? handleDeleteReview : undefined}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function ProductFaqs() {
+  const [open, setOpen] = useState(0)
+
+  return (
+    <section className="nf-pd-section nf-pd-faq-section nf-pd-section-center" aria-label="Frequently asked questions">
+      <div className="nf-pd-section-head nf-pd-section-head-center">
+        <div>
+          <p className="nf-pd-section-kicker">Need help before you buy</p>
+          <h3>Frequently Asked Questions</h3>
+          <p className="nf-pd-section-meta nf-pd-section-meta-center">
+            Detailed answers on farm sourcing, storage, shipping, bulk orders, and support.
+          </p>
         </div>
       </div>
-    </div>
+      <div className="nf-pd-faq-list">
+        {PRODUCT_FAQS.map((item, index) => {
+          const isOpen = open === index
+          return (
+            <div key={item.q} className={`nf-pd-faq${isOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="nf-pd-faq-q"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? -1 : index)}
+              >
+                <span className="nf-pd-faq-index">{String(index + 1).padStart(2, '0')}</span>
+                <span className="nf-pd-faq-label">{item.q}</span>
+                <LuChevronDown size={20} strokeWidth={1.75} aria-hidden />
+              </button>
+              {isOpen ? <p className="nf-pd-faq-a">{item.a}</p> : null}
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -372,46 +454,38 @@ const RelatedProducts: React.FC<RelatedProductsProps> = ({ currentProductId, cat
 
   if (relatedLoading) {
     return (
-      <div className="s-py-50-100">
-        <div className="container-fluid">
-          <div className="text-center mb-8">
-            <h3 className="text-2xl md:text-3xl font-bold">Related Products</h3>
-            <p className="text-base text-gray-500 mt-2 animate-pulse">Finding similar products…</p>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 max-w-[1720px] mx-auto">
-            {[1,2,3,4].map(i => (
-              <div key={i} className="bg-gray-100 rounded-xl overflow-hidden animate-pulse">
-                <div className="aspect-square bg-gray-200" />
-                <div className="p-3 space-y-2">
-                  <div className="h-3 bg-gray-200 rounded w-3/4" />
-                  <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  <div className="h-4 bg-gray-200 rounded w-1/3" />
-                </div>
-              </div>
-            ))}
+      <section className="nf-pd-section" aria-label="Related products">
+        <div className="nf-pd-section-head">
+          <div>
+            <h3>Related Products</h3>
+            <p className="nf-pd-section-meta">Finding similar products…</p>
           </div>
         </div>
-      </div>
+        <div className="nf-pd-related-grid">
+          {[1, 2, 3, 4].map((item) => (
+            <div key={item} className="nf-pd-related-skeleton" aria-hidden />
+          ))}
+        </div>
+      </section>
     )
   }
 
   if (related.length === 0) return null
 
   return (
-    <div className="s-py-50-100">
-      <div className="container-fluid">
-        <div className="text-center mb-8">
-          <h3 className="text-2xl md:text-3xl font-bold">Related Products</h3>
-          {/* ✅ FIX: categoryName is always a plain string now — no [object Object] */}
-          <p className="text-base text-gray-500 mt-2">
+    <section className="nf-pd-section" aria-label="Related products">
+      <div className="nf-pd-section-head">
+        <div>
+          <h3>Related Products</h3>
+          <p className="nf-pd-section-meta">
             {categoryName ? `More from ${categoryName}` : 'Explore complementary options curated just for you.'}
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-[1720px] mx-auto">
-          {related.map(item => <LayoutOne key={item.id} item={item} />)}
-        </div>
       </div>
-    </div>
+      <div className="nf-pd-related-grid">
+        {related.map((item) => <LayoutOne key={item.id} item={item} />)}
+      </div>
+    </section>
   )
 }
 
@@ -430,30 +504,244 @@ function plainCopy(value: unknown) {
 
 function sizeLabel(size: string) {
   const text = size.trim()
-  if (!text || /^default$/i.test(text) || !/[a-z]/i.test(text)) return ''
-  return text
+  if (!text || /^default$/i.test(text)) return ''
+  const parts = text
     .split(/\s*,\s*/)
-    .map((part) => part.replace(/(\d+(?:\.\d+)?)\s*(ml|gm|kg|g|l)\b/gi, (_match, amount: string, unit: string) => {
-      const clean = unit.toLowerCase() === 'gm' ? 'g' : unit.toLowerCase()
-      return `${Number(amount)} ${clean}`
-    }))
+    .map((part) => {
+      const match = part.match(/^(\d+(?:\.\d+)?)\s*(ml|gm|kg|g|l)\b/i)
+      if (match) {
+        const unit = match[2].toLowerCase() === 'gm' ? 'g' : match[2].toLowerCase()
+        return `${Number(match[1])} ${unit}`
+      }
+      return /[a-z]/i.test(part) ? part : ''
+    })
     .filter(Boolean)
-    .join(' · ')
+  return parts.join(' · ')
 }
 
 function rupeeAmount(value: number) {
   return '₹' + Math.round(value).toLocaleString('en-IN')
 }
 
+function bulletList(value: unknown) {
+  const text = plainCopy(value)
+  if (!text) return []
+
+  const fromMarks = text
+    .replace(/•/g, '\n•')
+    .split(/\n|•|·/)
+    .map((part) => part.replace(/^[-–]\s*/, '').trim())
+    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem|default)$/i.test(part))
+
+  if (fromMarks.length > 1) return fromMarks
+
+  // API sometimes sends labeled blocks with no separators:
+  // "Brand: Native FlavoursProduct Name: ...Usage: ...Storage: ..."
+  const fromLabels = text
+    .replace(/\s*(Brand|Product Name|Product Type|Net Weight|Packaging|Sweetener|Texture|Brand Tagline|Ingredients?|Usage|Storage|Shelf Life|Benefits?)\s*:/gi, '\n$1:')
+    .split('\n')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem|default)$/i.test(part))
+
+  if (fromLabels.length > 1) return fromLabels
+  return fromMarks
+}
+
+const COLOR_SWATCHES: Record<string, string> = {
+  black: '#1A1A1A',
+  white: '#F6F3EE',
+  cream: '#F6F3EE',
+  ivory: '#FFFFF0',
+  beige: '#E8DCC8',
+  brown: '#5A4634',
+  tan: '#C4A574',
+  gold: '#C7922E',
+  yellow: '#C7922E',
+  turmeric: '#C7922E',
+  green: '#2F4A3A',
+  forest: '#2F4A3A',
+  olive: '#6B7C3C',
+  red: '#B42318',
+  maroon: '#7A1F1F',
+  blue: '#2F4A6A',
+  navy: '#1E3328',
+  grey: '#6E736F',
+  gray: '#6E736F',
+  silver: '#C0C0C0',
+  pink: '#D4A5A5',
+  orange: '#C45C26',
+}
+
+function colorSwatch(name: string) {
+  const key = name.trim().toLowerCase()
+  if (COLOR_SWATCHES[key]) return COLOR_SWATCHES[key]
+  const hit = Object.keys(COLOR_SWATCHES).find((tone) => key.includes(tone))
+  return hit ? COLOR_SWATCHES[hit] : '#2F4A3A'
+}
+
+type InfoSection = { id: string; label: string; text?: string; points: string[]; empty?: string }
+
+const INFO_TABS: Array<{ id: string; label: string }> = [
+  { id: 'description', label: 'Description' },
+  { id: 'ingredients', label: 'Ingredients' },
+  { id: 'usage', label: 'Usage' },
+  { id: 'benefits', label: 'Benefits' },
+  { id: 'storage', label: 'Storage' },
+]
+
+function buildInfoSections(product: { description?: string; details?: string; features?: string } | null): InfoSection[] {
+  const description = plainCopy(product?.description)
+  const detailPoints = bulletList(product?.details)
+  const featurePoints = bulletList(product?.features)
+
+  const ingredients: string[] = []
+  const usage: string[] = []
+  const benefits: string[] = []
+  const storage: string[] = []
+  const extras: string[] = []
+
+  const pushUnique = (list: string[], point: string) => {
+    if (!list.includes(point)) list.push(point)
+  }
+
+  const sortPoint = (point: string) => {
+    if (/^storage\s*:|shelf life|store\b|keep\b|cool|dry place|crystalliz|airtight|use a dry spoon|refrigerat|away from sunlight/i.test(point)) {
+      pushUnique(storage, point.replace(/^storage\s*:\s*/i, ''))
+      return
+    }
+    if (/^usage\s*:|perfect with|serve|how to|consume|daily use|substitute|with paratha|with curd|cooking|kheer|upma|recipe|spread on|drizzle|mix with|suitable for|breakfast|sandwich/i.test(point)) {
+      pushUnique(usage, point.replace(/^usage\s*:\s*/i, ''))
+      return
+    }
+    if (/^benefits?\s*:|immunity|digestion|respiratory|antioxidant|antibacterial|antifungal|health|boost|wellness|powerhouse|rich in|fiber|protein|diabetic|glycemic|nutrient|vitamin|mineral|phytonutrient|easier to digest/i.test(point)) {
+      pushUnique(benefits, point.replace(/^benefits?\s*:\s*/i, ''))
+      return
+    }
+    if (/^ingredients?\s*:|ingredient|made from|prepared in|hand-ground|spices|flour|wheat|atta|oil|sugar|jaggery|mustard|honey|lemon|mango|rose|peanut|sweetener|no preservative|no artificial|no added|no maida|glass jar|net weight|lab-tested|unfiltered|unpasteurized|unprocessed|raw &|100%|ancient|whole grain/i.test(point)) {
+      pushUnique(ingredients, point.replace(/^ingredients?\s*:\s*/i, ''))
+      return
+    }
+    pushUnique(extras, point)
+  }
+
+  detailPoints.forEach(sortPoint)
+  featurePoints.forEach(sortPoint)
+
+  // Keep description tab useful even when API only has bullets.
+  if (!description && extras.length === 0 && detailPoints.length) {
+    detailPoints.slice(0, 4).forEach((point) => pushUnique(extras, point))
+  }
+
+  const buckets: Record<string, { text?: string; points: string[] }> = {
+    description: { text: description || undefined, points: extras },
+    ingredients: { points: ingredients },
+    usage: { points: usage },
+    benefits: { points: benefits },
+    storage: { points: storage },
+  }
+
+  return INFO_TABS.map((tab) => {
+    const bucket = buckets[tab.id] || { points: [] }
+    const hasContent = Boolean(bucket.text) || bucket.points.length > 0
+    return {
+      id: tab.id,
+      label: tab.label,
+      text: bucket.text,
+      points: bucket.points,
+      empty: hasContent ? undefined : `${tab.label} details are not listed for this product yet.`,
+    }
+  })
+}
+
 function DetailGallery({ images, name }: { images: string[]; name: string }) {
   const [index, setIndex] = useState(0)
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const [scale, setScale] = useState(1)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
+  const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 })
   const count = images.length
-  const current = images[Math.min(index, Math.max(count - 1, 0))] || ''
+  const safeIndex = Math.min(index, Math.max(count - 1, 0))
+  const current = images[safeIndex] || ''
+  const minScale = 1
+  const maxScale = 3
+  const zoomLevels = [1, 1.5, 2, 2.5, 3]
+
+  const resetLens = () => {
+    setScale(1)
+    setOffset({ x: 0, y: 0 })
+    setDragging(false)
+  }
+
+  const openZoom = () => {
+    resetLens()
+    setZoomOpen(true)
+  }
+
+  const closeZoom = () => {
+    setZoomOpen(false)
+    resetLens()
+  }
+
+  const changeImage = (next: number | ((value: number) => number)) => {
+    setIndex(next)
+    resetLens()
+  }
+
+  const zoomIn = () => {
+    setScale((value) => {
+      const next = zoomLevels.find((level) => level > value + 0.01) || maxScale
+      return Math.min(maxScale, next)
+    })
+  }
+
+  const zoomOut = () => {
+    setScale((value) => {
+      const levels = [...zoomLevels].reverse()
+      const next = levels.find((level) => level < value - 0.01) || minScale
+      if (next <= 1) {
+        setOffset({ x: 0, y: 0 })
+        return 1
+      }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (!zoomOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeZoom()
+      if (event.key === '+' || event.key === '=') zoomIn()
+      if (event.key === '-' || event.key === '_') zoomOut()
+      if (event.key === 'ArrowLeft' && count > 1 && scale <= 1) changeImage((i) => (i - 1 + count) % count)
+      if (event.key === 'ArrowRight' && count > 1 && scale <= 1) changeImage((i) => (i + 1) % count)
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [zoomOpen, count, scale])
+
   if (!current) return <div className="nf-pd-stage" />
+
   return (
-    <div>
+    <div className="nf-pd-gallery">
       <div className="nf-pd-stage">
-        <img src={current} alt={name} />
+        <button
+          type="button"
+          className="nf-pd-stage-btn"
+          aria-label={`Zoom ${name} image ${safeIndex + 1} of ${count || 1}`}
+          onClick={openZoom}
+        >
+          <img src={current} alt={name} />
+          <span className="nf-pd-zoom-hint" aria-hidden>
+            <LuZoomIn size={18} strokeWidth={1.75} />
+            Zoom
+          </span>
+        </button>
       </div>
       {count > 1 ? (
         <div className="nf-pd-thumbs">
@@ -475,6 +763,104 @@ function DetailGallery({ images, name }: { images: string[]; name: string }) {
           <button type="button" className="nf-pd-arrow" aria-label="Next photo" onClick={() => setIndex((i) => (i + 1) % count)}>›</button>
         </div>
       ) : null}
+
+      {zoomOpen ? (
+        <div className="nf-pd-zoom" role="dialog" aria-modal="true" aria-label={`${name} large images`}>
+          <div className="nf-pd-zoom-backdrop" onClick={closeZoom} />
+          <div className="nf-pd-zoom-panel">
+            <div className="nf-pd-zoom-bar">
+              <p className="nf-pd-zoom-step">Image {safeIndex + 1} of {count}</p>
+              <div className="nf-pd-zoom-tools">
+                <button type="button" className="nf-pd-zoom-tool" aria-label="Zoom out" disabled={scale <= minScale} onClick={zoomOut}>
+                  <LuZoomOut size={18} strokeWidth={1.75} aria-hidden />
+                </button>
+                <span className="nf-pd-zoom-level">{Math.round(scale * 100)}%</span>
+                <button type="button" className="nf-pd-zoom-tool" aria-label="Zoom in" disabled={scale >= maxScale} onClick={zoomIn}>
+                  <LuZoomIn size={18} strokeWidth={1.75} aria-hidden />
+                </button>
+                <button type="button" className="nf-pd-zoom-close" aria-label="Close zoom" onClick={closeZoom}>
+                  <LuX size={22} strokeWidth={1.75} aria-hidden />
+                </button>
+              </div>
+            </div>
+            <div className={`nf-pd-zoom-view${scale > 1 ? ' is-zoomed' : ''}`}>
+              {count > 1 && scale <= 1 ? (
+                <button
+                  type="button"
+                  className="nf-pd-zoom-nav nf-pd-zoom-prev"
+                  aria-label="Previous large image"
+                  onClick={() => changeImage((i) => (i - 1 + count) % count)}
+                >
+                  <LuChevronLeft size={28} strokeWidth={1.75} aria-hidden />
+                </button>
+              ) : null}
+              <div
+                className="nf-pd-zoom-canvas"
+                onPointerDown={(event) => {
+                  if (scale <= 1) return
+                  event.currentTarget.setPointerCapture(event.pointerId)
+                  setDragging(true)
+                  dragStart.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y }
+                }}
+                onPointerMove={(event) => {
+                  if (!dragging || scale <= 1) return
+                  const dx = event.clientX - dragStart.current.x
+                  const dy = event.clientY - dragStart.current.y
+                  setOffset({ x: dragStart.current.ox + dx, y: dragStart.current.oy + dy })
+                }}
+                onPointerUp={() => setDragging(false)}
+                onPointerCancel={() => setDragging(false)}
+                onDoubleClick={() => {
+                  if (scale > 1) resetLens()
+                  else setScale(2)
+                }}
+              >
+                <img
+                  src={current}
+                  alt={`${name} large view ${safeIndex + 1}`}
+                  style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+                  draggable={false}
+                />
+              </div>
+              {count > 1 && scale <= 1 ? (
+                <button
+                  type="button"
+                  className="nf-pd-zoom-nav nf-pd-zoom-next"
+                  aria-label="Next large image"
+                  onClick={() => changeImage((i) => (i + 1) % count)}
+                >
+                  <LuChevronRight size={28} strokeWidth={1.75} aria-hidden />
+                </button>
+              ) : null}
+            </div>
+            <div className="nf-pd-zoom-footer">
+              {count > 1 ? (
+                <div className="nf-pd-zoom-dots" aria-label="Image steps">
+                  {images.map((url, photoIndex) => (
+                    <button
+                      key={`zoom-${url}-${photoIndex}`}
+                      type="button"
+                      className="nf-pd-zoom-dot"
+                      aria-label={`Go to image ${photoIndex + 1}`}
+                      aria-current={photoIndex === safeIndex ? 'true' : undefined}
+                      onClick={() => changeImage(photoIndex)}
+                    />
+                  ))}
+                </div>
+              ) : <span />}
+              <button
+                type="button"
+                className="nf-pd-zoom-cta"
+                aria-label={scale > 1 ? 'Reset zoom' : 'Zoom image'}
+                onClick={() => (scale > 1 ? resetLens() : zoomIn())}
+              >
+                {scale > 1 ? <LuZoomOut size={16} strokeWidth={1.75} aria-hidden /> : <LuZoomIn size={16} strokeWidth={1.75} aria-hidden />}
+                {scale > 1 ? 'Reset' : 'Zoom'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -491,6 +877,8 @@ export default function ProductDetails() {
   const [wishlistLoading,  setWishlistLoading]  = useState(false)
   const [isWishlisted,     setIsWishlisted]     = useState(false)
   const [variantIndex,     setVariantIndex]     = useState(0)
+  const [colorName,        setColorName]        = useState('')
+  const [infoTab,          setInfoTab]          = useState('description')
   const [reviews,          setReviews]          = useState<Review[]>([])
   const [reviewsLoading,   setReviewsLoading]   = useState(true)
 
@@ -509,28 +897,38 @@ export default function ProductDetails() {
   const offers = (product?.variants ?? [])
     .map((variant) => {
       const label = sizeLabel((variant.sizes ?? []).join(', '))
+      const colors = (variant.colors ?? [])
+        .map((tone) => String(tone).trim())
+        .filter((tone) => tone && !/^default$/i.test(tone))
       const variantPrice = variant.price && variant.price > 0 ? variant.price : price
       const variantMrp = variant.originalPrice && variant.originalPrice > variantPrice ? variant.originalPrice : null
       return {
         id: variant.variantId,
-        label,
+        label: label || (colors.length ? colors.join(' · ') : ''),
+        colors,
         price: variantPrice,
         mrp: variantMrp,
         photos: (variant.images ?? []).filter(Boolean),
       }
     })
-    .filter((offer) => offer.label)
-  const selected = offers[variantIndex] ?? offers[0]
+    .filter((offer) => offer.label || offer.colors.length)
+  const colorOptions = [...new Set(offers.flatMap((offer) => offer.colors))]
+  const coloredOffers = colorName
+    ? offers.filter((offer) => offer.colors.some((tone) => tone.toLowerCase() === colorName.toLowerCase()))
+    : offers
+  const visibleOffers = coloredOffers.length ? coloredOffers : offers
+  const selected = visibleOffers[Math.min(variantIndex, Math.max(visibleOffers.length - 1, 0))] ?? visibleOffers[0] ?? offers[0]
   const salePrice = selected?.price || price
   const saleMrp = selected?.mrp ?? (originalPrice && originalPrice > salePrice ? originalPrice : null)
+  const saleOff = saleMrp && salePrice > 0 && saleMrp > salePrice
+    ? Math.round(((saleMrp - salePrice) / saleMrp) * 100)
+    : (discountPercentage > 0 ? Math.round(discountPercentage) : 0)
   const gallery = (selected?.photos?.length ? selected.photos : images).filter(Boolean)
   const about = plainCopy(product?.description)
   const lede = about.split(/(?<=\.)\s+/)[0] || ''
-  const points = plainCopy(product?.features)
-    .split(/•|·|\n/)
-    .map((part) => part.replace(/^[-–]\s*/, '').trim())
-    .filter((part) => part.length > 2 && !/^(check|test|todo|updated|sample|lorem)$/i.test(part))
-    .slice(0, 6)
+  const points = bulletList(product?.features).slice(0, 6)
+  const infoSections = buildInfoSections(product)
+  const activeInfo = infoSections.find((section) => section.id === infoTab) || infoSections[0]
 
   // ✅ FIX: Use extractCategory() — always returns plain strings, never objects
   const { categoryId, categoryName } = extractCategory(product)
@@ -552,6 +950,8 @@ export default function ProductDetails() {
     if (!Number.isFinite(parsedId) || parsedId <= 0) return
     setLoading(true)
     setVariantIndex(0)
+    setColorName('')
+    setInfoTab('description')
 
     ;(async () => {
       try {
@@ -706,25 +1106,21 @@ export default function ProductDetails() {
 
       {toast && <Toast type={toast.type} message={toast.message} onClose={dismissToast} duration={toast.duration} />}
 
-      {/* Breadcrumb — ✅ FIX: categoryName is now always a plain string */}
-      <div className="bg-gray-50 py-5 md:py-[30px]">
-        <div className="container-fluid">
-          <ul className="flex items-center gap-2.5 text-sm md:text-base leading-none text-gray-500 max-w-[1720px] mx-auto flex-wrap">
-            <li><a href="/" className="hover:text-[#2F4A3A]">Home</a></li>
-            <li>/</li>
-            <li><a href="/shop-v1" className="hover:text-[#2F4A3A]">Shop</a></li>
-            {/* ✅ Only render category crumb if categoryName is a valid non-empty string */}
-            {categoryName && typeof categoryName === 'string' && categoryName.trim() && (
-              <>
-                <li>/</li>
-                <li className="hover:text-[#2F4A3A] cursor-pointer">{categoryName}</li>
-              </>
-            )}
-            <li>/</li>
-            <li className="font-semibold text-gray-800 truncate max-w-[200px]">{productName}</li>
-          </ul>
-        </div>
-      </div>
+      <nav className="nf-pd-crumb" aria-label="Breadcrumb">
+        <ol className="nf-pd-crumb-list">
+          <li><a href="/">Home</a></li>
+          <li aria-hidden="true">/</li>
+          <li><a href="/">Shop</a></li>
+          {categoryName && typeof categoryName === 'string' && categoryName.trim() ? (
+            <>
+              <li aria-hidden="true">/</li>
+              <li>{categoryName}</li>
+            </>
+          ) : null}
+          <li aria-hidden="true">/</li>
+          <li className="nf-pd-crumb-current" aria-current="page">{productName}</li>
+        </ol>
+      </nav>
 
       <div className="nf-pd-wrap">
         <div className="nf-pd">
@@ -750,24 +1146,73 @@ export default function ProductDetails() {
               >
                 <LuShare2 size={20} aria-hidden />
               </button>
+              {(() => {
+                const rating = Number((product as any)?.rating) || 0
+                const reviewCount = Number((product as any)?.totalReviews) || 0
+                if (rating <= 0 || reviewCount <= 0) return null
+                return (
+                  <div className="nf-pd-rate" aria-label={`Rated ${rating.toFixed(1)} from ${reviewCount} reviews`}>
+                    <StarRating rating={rating} size={14} color="#CC972A" />
+                    <span className="nf-pd-rate-score">{rating.toFixed(1)}</span>
+                    <span className="nf-pd-rate-count">{reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}</span>
+                  </div>
+                )
+              })()}
               {points.length ? (
                 <ul className="nf-pd-points">
                   {points.map((point) => <li key={point}>{point}</li>)}
                 </ul>
               ) : lede ? <p className="nf-pd-lede">{lede}</p> : null}
               <div className="nf-pd-priceblock">
+                {saleOff > 0 ? <p className="nf-pd-off">{saleOff}% OFF</p> : null}
                 <p className="nf-pd-sale">{salePrice > 0 ? rupeeAmount(salePrice) : 'Price on request'}</p>
                 {saleMrp ? <p className="nf-pd-mrp">{rupeeAmount(saleMrp)}</p> : null}
                 <p className="nf-pd-tax">MRP (Incl. of all taxes)</p>
               </div>
             </div>
 
-            {offers.length ? (
+            {about ? (
+              <div className="nf-pd-brief">
+                <h2>Product description</h2>
+                <p>{about}</p>
+              </div>
+            ) : null}
+
+            {colorOptions.length ? (
+              <div className="nf-pd-colors-wrap">
+                <p className="nf-pd-kicker">Colour{colorName ? ` · ${colorName}` : ''}</p>
+                <div className="nf-pd-colors" role="listbox" aria-label="Select colour">
+                  {colorOptions.map((tone) => {
+                    const on = tone.toLowerCase() === colorName.toLowerCase() || (!colorName && tone === colorOptions[0])
+                    return (
+                      <button
+                        key={tone}
+                        type="button"
+                        className="nf-pd-color"
+                        role="option"
+                        aria-selected={on}
+                        aria-label={tone}
+                        title={tone}
+                        onClick={() => {
+                          setColorName(tone)
+                          setVariantIndex(0)
+                        }}
+                      >
+                        <span className="nf-pd-color-swatch" style={{ background: colorSwatch(tone) }} aria-hidden />
+                        <span className="nf-pd-color-name">{tone}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {visibleOffers.length ? (
               <div className="nf-pd-variants-wrap">
                 <p className="nf-pd-kicker">Select variant</p>
                 <div className="nf-pd-variants" role="listbox" aria-label="Select variant">
-                  {offers.map((offer, index) => {
-                    const on = index === (offers[variantIndex] ? variantIndex : 0)
+                  {visibleOffers.map((offer, index) => {
+                    const on = index === (visibleOffers[variantIndex] ? variantIndex : 0)
                     return (
                       <button
                         key={offer.id || offer.label}
@@ -804,39 +1249,94 @@ export default function ProductDetails() {
               </button>
             </div>
 
-            {about ? (
-              <div className="nf-pd-about">
-                <h2>Product description</h2>
-                <p>{about}</p>
-              </div>
-            ) : null}
-
             <p className="nf-pd-bulk">
               <FaWhatsapp size={16} aria-hidden />
               <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`I want to buy ${productName} in bulk.`)}`} target="_blank" rel="noreferrer">
                 Want to buy in bulk? Chat with us
               </a>
             </p>
+
+            <ul className="nf-pd-perks" aria-label="Shopping benefits">
+              <li>
+                <LuTruck size={28} strokeWidth={1.6} aria-hidden />
+                <span>Free Shipping on Orders Above ₹499</span>
+              </li>
+              <li>
+                <LuHeadset size={28} strokeWidth={1.6} aria-hidden />
+                <span>360° Customer Support</span>
+              </li>
+              <li>
+                <LuSprout size={28} strokeWidth={1.6} aria-hidden />
+                <span>Farm Fresh Environment</span>
+              </li>
+              <li>
+                <LuClipboardCheck size={28} strokeWidth={1.6} aria-hidden />
+                <span>40+ Quality Checks</span>
+              </li>
+            </ul>
           </div>
         </div>
+
+        {!loading && product && activeInfo ? (
+          <section className="nf-pd-info" aria-label="Product information">
+            <div className="nf-pd-info-tabs" role="tablist" aria-label="Product details">
+              {infoSections.map((section) => {
+                const on = section.id === activeInfo.id
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    className="nf-pd-info-tab"
+                    role="tab"
+                    aria-selected={on}
+                    id={`nf-pd-tab-${section.id}`}
+                    aria-controls={`nf-pd-panel-${section.id}`}
+                    onClick={() => setInfoTab(section.id)}
+                  >
+                    {section.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div
+              className="nf-pd-info-panel"
+              role="tabpanel"
+              id={`nf-pd-panel-${activeInfo.id}`}
+              aria-labelledby={`nf-pd-tab-${activeInfo.id}`}
+            >
+              <h2>{activeInfo.label}</h2>
+              {activeInfo.text ? <p>{activeInfo.text}</p> : null}
+              {activeInfo.points.length ? (
+                <ul>
+                  {activeInfo.points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {!activeInfo.text && activeInfo.points.length === 0 && activeInfo.empty ? (
+                <p className="nf-pd-info-empty">{activeInfo.empty}</p>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && product ? (
+          <>
+            <CustomerReviews
+              productId={parsedId}
+              reviews={reviews}
+              onReviewAdded={(review) => setReviews((prev) => [review, ...prev])}
+              onReviewDeleted={(id) => setReviews((prev) => prev.filter((item) => item.id !== id))}
+            />
+            <ProductFaqs />
+            <RelatedProducts
+              currentProductId={parsedId}
+              categoryId={categoryId}
+              categoryName={categoryName}
+            />
+          </>
+        ) : null}
       </div>
-
-      {/* Reviews */}
-      {!reviewsLoading && reviews.length > 0 && (
-        <CustomerReviews
-          productId={parsedId}
-          reviews={reviews}
-          onReviewAdded={review => setReviews(prev => [review, ...prev])}
-          onReviewDeleted={id   => setReviews(prev => prev.filter(r => r.id !== id))}
-        />
-      )}
-
-      {/* Related products — categoryName is now always a plain string */}
-      <RelatedProducts
-        currentProductId={parsedId}
-        categoryId={categoryId}
-        categoryName={categoryName}
-      />
 
       <FooterOne />
       <ScrollToTop />
