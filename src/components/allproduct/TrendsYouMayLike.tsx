@@ -436,10 +436,10 @@ export default function TrendsYouMayLike() {
                   <div className="nf-tr-skel-line" style={{ width: '45%' }} />
                   <div className="nf-tr-skel-line" style={{ width: '85%' }} />
                   <div className="nf-tr-skel-line" style={{ width: '35%' }} />
+                        </div>
+                      ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
         ) : null}
 
         {!loading && error ? (
@@ -499,7 +499,7 @@ export default function TrendsYouMayLike() {
             {bar.size < 99 ? (
               <div className="nf-tr-progress" aria-hidden="true">
                 <span style={{ width: `${bar.size}%`, left: `${bar.pos}%` }} />
-              </div>
+        </div>
             ) : null}
 
             <p className="nf-tr-all-wrap">

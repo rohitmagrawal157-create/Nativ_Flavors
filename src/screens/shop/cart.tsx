@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LuMinus, LuPlus, LuTrash2 } from 'react-icons/lu'
 import NavbarOne from '@/components/navbar/navbar-one'
 import FooterOne from '@/components/footer/footer-one'
@@ -89,6 +89,7 @@ export default function CartPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [note, setNote] = useState('')
   const [placing, setPlacing] = useState(false)
+  const paying = useRef(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -228,7 +229,107 @@ export default function CartPage() {
     return Object.keys(next).length === 0
   }
 
+  const submitOrder = async (paymentReference: string | null) => {
+    await apiClient.post('/api/place-order', {
+      billing_address: {
+        full_name: contact.fullName.trim(),
+        email: contact.email.trim(),
+        mobile: contact.phone.trim(),
+        city: shipping.city.trim(),
+        state: shipping.state.trim(),
+        pincode: shipping.pincode.trim(),
+        address1: shipping.address1.trim(),
+        address2: shipping.address2.trim() || null,
+        note: shipping.note.trim() || null,
+      },
+      shipping_method: shipMethod,
+      payment_method: payment,
+      coupon_code: null,
+      items: lines.map((line) => ({
+        cart_id: line.id,
+        product_id: line.productId || line.product?.id,
+        variant_id: line.variantId ?? null,
+        quantity: line.quantity,
+        price: unitPrice(line),
+      })),
+      subtotal,
+      shipping_cost: shippingCost,
+      coupon_discount: 0,
+      total,
+      payment_reference: paymentReference,
+    })
+  }
+
+  const payWithRazorpay = () => new Promise<string>((resolve, reject) => {
+    const amount = Math.round(total * 100)
+    fetch('/api/razorpay/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, receipt: `nf_${Date.now()}` }),
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || !data.orderId || !data.key) {
+          throw new Error(data.error || 'Could not start Razorpay checkout')
+        }
+        await new Promise<void>((done, fail) => {
+          if ((window as any).Razorpay) {
+            done()
+            return
+          }
+          const script = document.createElement('script')
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+          script.onload = () => done()
+          script.onerror = () => fail(new Error('Razorpay checkout could not load'))
+          document.body.appendChild(script)
+        })
+        const checkout = new (window as any).Razorpay({
+          key: data.key,
+          amount: data.amount,
+          currency: data.currency || 'INR',
+          name: 'Native Flavours',
+          description: 'Order payment',
+          order_id: data.orderId,
+          prefill: {
+            name: contact.fullName.trim(),
+            email: contact.email.trim(),
+            contact: contact.phone.trim(),
+          },
+          theme: { color: '#2F4A3A' },
+          handler: async (paymentResult: {
+            razorpay_payment_id: string
+            razorpay_order_id: string
+            razorpay_signature: string
+          }) => {
+            try {
+              const verified = await fetch('/api/razorpay/verify-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(paymentResult),
+              })
+              const result = await verified.json().catch(() => ({}))
+              if (!verified.ok || !result.ok) {
+                throw new Error(result.error || 'Payment verification failed')
+              }
+              resolve(paymentResult.razorpay_payment_id)
+            } catch (error) {
+              reject(error)
+            }
+          },
+          modal: {
+            ondismiss: () => reject(new Error('Payment cancelled')),
+          },
+        })
+        checkout.on('payment.failed', (failed: { error?: { description?: string } }) => {
+          reject(new Error(failed?.error?.description || 'Payment failed'))
+        })
+        checkout.open()
+      })
+      .catch(reject)
+  })
+
   const placeOrder = async () => {
+    if (paying.current) return
     if (!hasToken()) {
       navigate(`/login?returnUrl=${encodeURIComponent('/cart')}`)
       return
@@ -237,38 +338,13 @@ export default function CartPage() {
       setNote('Please complete the highlighted fields.')
       return
     }
+    paying.current = true
     setPlacing(true)
     setNote('')
     try {
-      await apiClient.post('/api/place-order', {
-        billing_address: {
-          full_name: contact.fullName.trim(),
-          email: contact.email.trim(),
-          mobile: contact.phone.trim(),
-          city: shipping.city.trim(),
-          state: shipping.state.trim(),
-          pincode: shipping.pincode.trim(),
-          address1: shipping.address1.trim(),
-          address2: shipping.address2.trim() || null,
-          note: shipping.note.trim() || null,
-        },
-        shipping_method: shipMethod,
-        payment_method: payment,
-        coupon_code: null,
-        items: lines.map((line) => ({
-          cart_id: line.id,
-          product_id: line.productId || line.product?.id,
-          variant_id: line.variantId ?? null,
-          quantity: line.quantity,
-          price: unitPrice(line),
-        })),
-        subtotal,
-        shipping_cost: shippingCost,
-        coupon_discount: 0,
-        total,
-        payment_reference: null,
-      })
-      setNote('Order placed successfully.')
+      const paymentReference = payment === 'card' ? await payWithRazorpay() : null
+      await submitOrder(paymentReference)
+      setNote(payment === 'card' ? 'Payment received. Order placed.' : 'Order placed successfully.')
       setLines([])
       window.dispatchEvent(new Event('cart:changed'))
       setTimeout(() => navigate('/'), 900)
@@ -280,6 +356,7 @@ export default function CartPage() {
           || 'Could not place order. Please try again.',
       )
     } finally {
+      paying.current = false
       setPlacing(false)
     }
   }
@@ -514,7 +591,7 @@ export default function CartPage() {
                   </label>
                   <label className={`nf-cart-choice${payment === 'card' ? ' is-on' : ''}`}>
                     <input type="radio" name="pay" checked={payment === 'card'} onChange={() => setPayment('card')} />
-                    <span>Prepaid / card</span>
+                    <span>Pay online with Razorpay</span>
                   </label>
                 </div>
 

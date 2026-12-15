@@ -103,8 +103,10 @@ export default function Register() {
 
       <main className="nf-auth">
         <aside className="nf-auth-panel nf-auth-panel--signup" aria-hidden="true">
+          <div className="nf-auth-logo">
+            <SiteLogo size={124} />
+          </div>
           <div className="nf-auth-panel-inner">
-            <SiteLogo size={88} />
             <p className="nf-auth-brand">Native Flavours</p>
             <h1>Join the Native Flavours family</h1>
             <p className="nf-auth-lede">

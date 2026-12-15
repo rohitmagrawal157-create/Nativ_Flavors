@@ -1170,13 +1170,20 @@ export default function ProductDetails() {
                 <p className="nf-pd-tax">MRP (Incl. of all taxes)</p>
               </div>
             </div>
-
             {about ? (
-              <div className="nf-pd-brief">
-                <h2>Product description</h2>
-                <p>{about}</p>
-              </div>
-            ) : null}
+  <section className="nf-pd-brief" aria-labelledby="nf-pd-story-title">
+    <h2 id="nf-pd-story-title">Our Story</h2>
+    <div className="nf-pd-brief-text" lang="en">
+      {about
+        .split(/\n{2,}/)
+        .map((para) => para.trim())
+        .filter(Boolean)
+        .map((para, i) => (
+          <p key={i}>{para}</p>
+        ))}
+    </div>
+  </section>
+) : null}
 
             {colorOptions.length ? (
               <div className="nf-pd-colors-wrap">

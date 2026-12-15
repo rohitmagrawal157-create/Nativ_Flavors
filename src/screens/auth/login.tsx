@@ -77,8 +77,10 @@ export default function Login() {
 
       <main className="nf-auth">
         <aside className="nf-auth-panel" aria-hidden="true">
+          <div className="nf-auth-logo">
+            <SiteLogo size={124} />
+          </div>
           <div className="nf-auth-panel-inner">
-            <SiteLogo size={88} />
             <p className="nf-auth-brand">Native Flavours</p>
             <h1>Welcome back to organic homemade traditions</h1>
             <p className="nf-auth-lede">

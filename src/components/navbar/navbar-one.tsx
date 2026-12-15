@@ -482,7 +482,7 @@ function useSearchLogic(navigate) {
         setLoading(false)
       } catch (err: any) {
         if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return
-        console.warn('[Search] API error:', err?.message)
+          console.warn('[Search] API error:', err?.message)
         setSuggestions([]); setLoading(false)
       }
     }, 280)
@@ -668,7 +668,7 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
                   >
                     <LuX size={13} aria-hidden="true" />
                   </button>
-                </div>
+        </div>
               ))}
             </>
           )}
@@ -698,7 +698,7 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
                   )}
                   <span className="hcn-suggest-name"><HighlightMatch text={p.name} query={s.query} /></span>
                   {p.price && <span className="hcn-suggest-price">{p.price}</span>}
-                </div>
+          </div>
               ))}
               <div className="hcn-suggest-footer">
                 <span>{s.suggestions.length} result{s.suggestions.length !== 1 ? 's' : ''} found</span>
@@ -716,7 +716,7 @@ function SearchBox({ variant }: { variant: 'desk' | 'mob' }) {
           )}
         </div>
       )}
-    </div>
+      </div>
   )
 }
 
@@ -764,7 +764,7 @@ function ProfileDropdown({ user, isOpen, onToggle, onLogout, containerRef }) {
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 14, color: C.green, fontFamily: FONT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name ?? 'User'}</div>
             <div style={{ fontSize: 12, color: C.muted, fontFamily: FONT, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.email ?? ''}</div>
-          </div>
+        </div>
         </div>
         <div style={{ padding: '6px 0' }}>
           {ITEMS.map(({ icon: Icon, label, path }) => (
@@ -821,13 +821,13 @@ function MobileDrawer({ open, onClose, departments, isCurrent, isAuth, onLogout 
               style={{ width: '100%', minHeight: 46, borderRadius: 12, border: `1.5px solid ${C.green}`, background: 'transparent', color: C.green, fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: FONT }}
             >
               Sign Out
-            </button>
+                </button>
           ) : (
             <Link to="/login" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 46, borderRadius: 12, background: C.green, color: C.cream, fontWeight: 600, fontSize: 14, letterSpacing: '0.04em', fontFamily: FONT }}>
               SIGN UP / SIGN IN
-            </Link>
-          )}
-        </div>
+                      </Link>
+                    )}
+                        </div>
 
         <nav aria-label="Product categories" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain' }}>
           {departments.map((dept) => {
@@ -1039,25 +1039,25 @@ export default function NavbarOne() {
 
       <header
         className={`hcn${mobHidden ? ' is-away' : ''}`}
-        style={{
+    style={{
           width: '100%', position: 'sticky', top: 0, zIndex: 1000, fontFamily: FONT,
           boxShadow: scrolled ? '0 2px 20px rgba(30,51,40,.18)' : 'none',
         }}
       >
         <div className="hcn-offer-slot">
           <WinterOffer />
-        </div>
+      </div>
 
         {/* ── Desktop: logo + search + actions ── */}
         <div className="dsk" style={{ background: C.cream, borderBottom: '1px solid #2F4A3A' }}>
           <div className="hcn-top">
             <div className="hcn-top-search">
               <SearchBox variant="desk" />
-            </div>
+    </div>
 
             <Link to="/" aria-label="Native Flavours home" className="hcn-top-logo">
               <SiteLogo size={120} />
-            </Link>
+          </Link>
 
             <div className="hcn-top-actions">
               {isAuth ? (
@@ -1115,7 +1115,7 @@ export default function NavbarOne() {
           <div className="hcn-mob-bar">
             <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-expanded={drawerOpen} className="hcn-mob-icon" style={{ color: C.green, justifySelf: 'start' }}>
               <LuMenu size={23} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+                  </button>
             <Link to="/" aria-label="Native Flavours home" className="hcn-mob-logo">
               <SiteLogo size={86} />
             </Link>
@@ -1124,31 +1124,31 @@ export default function NavbarOne() {
               <div style={{ position: 'relative' }}>
                 <LuHeart size={24} strokeWidth={1.75} aria-hidden="true" />
                 <CountBadge count={wishlistCount} floating />
-              </div>
+            </div>
             </Link>
             <Link to="/cart" className="hcn-mob-icon" aria-label={cartLabel} style={{ color: C.green }}>
               <div style={{ position: 'relative' }}>
                 <LuShoppingBasket size={24} strokeWidth={1.75} aria-hidden="true" />
                 <CountBadge count={cartCount} floating />
-              </div>
-            </Link>
+          </div>
+                  </Link>
             {isAuth ? (
               <Link to="/my-profile" className="hcn-mob-icon" aria-label="My profile">
                 <div style={{ width: 30, height: 30, borderRadius: '50%', background: C.green, color: C.cream, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
                   {authUser?.name?.trim()?.[0]?.toUpperCase() ?? '?'}
-                </div>
+            </div>
               </Link>
             ) : (
               <Link to="/login" className="hcn-mob-icon" aria-label="Sign in" style={{ color: C.green }}>
                 <LuUser size={24} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             )}
-            </div>
           </div>
+        </div>
 
           <div style={{ padding: '4px 12px 10px' }}>
             <SearchBox variant="mob" />
-          </div>
+      </div>
 
         </div>
       </header>
