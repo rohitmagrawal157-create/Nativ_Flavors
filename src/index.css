@@ -1385,7 +1385,7 @@ section {
   margin: 0;
   font-family: var(--font-serif);
   font-size: clamp(28px, 3vw, 40px);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.15;
   color: #50442C;
 }
@@ -1394,15 +1394,86 @@ section {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
+
   width: 40px;
   height: 40px;
+  min-width: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #2F4A3A;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 50%;
+  background: #E8F0E3;
+  color: #228B22;
+
+  box-sizing: border-box;
+  line-height: 1;
+  cursor: pointer;
 }
 
+.nf-pd button.nf-pd-share {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 50%;
+  background: #E8F0E3;
+  color: #228B22;
+
+  box-sizing: border-box;
+  line-height: 1;
+  cursor: pointer;
+
+  transition: background-color 0.25s ease,
+              transform 0.25s ease,
+              box-shadow 0.25s ease;
+}
+
+.nf-pd button.nf-pd-share svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  flex-shrink: 0;
+  margin: 0;
+  stroke: currentColor;
+  transition: transform 0.25s ease;
+}
+
+/* Hover effect */
+.nf-pd button.nf-pd-share:hover {
+  background: #D3E8D0;
+  color: #145A32;
+  transform: scale(1.08);
+  box-shadow: 0 3px 8px rgba(34, 139, 34, 0.18);
+}
+
+.nf-pd button.nf-pd-share:hover svg {
+  transform: scale(1.08);
+}
+
+/* Click effect */
+.nf-pd button.nf-pd-share:active {
+  transform: scale(0.92);
+}
+
+/* Keyboard accessibility */
+.nf-pd button.nf-pd-share:focus-visible {
+  outline: 2px solid #228B22;
+  outline-offset: 3px;
+}
 .nf-pd p.nf-pd-lede {
   grid-column: 1;
   margin: 0;

@@ -257,14 +257,14 @@ const ReviewCard: React.FC<ReviewCardProps> = ({ review, index, isAuthenticated,
       <div className="text-base font-bold mb-1">{review.title}</div>
       <p className="text-sm text-gray-600 leading-relaxed">{review.body}</p>
     </div>
-    <div className="border-t border-gray-100 pt-2.5 flex items-center gap-1.5">
+    {/* <div className="border-t border-gray-100 pt-2.5 flex items-center gap-1.5">
       <span className="text-xs text-gray-400">Helpful?</span>
       <button className="text-xs text-gray-500 border border-gray-200 rounded px-2 py-0.5 hover:bg-gray-50">👍 Yes</button>
       <button className="text-xs text-gray-500 border border-gray-200 rounded px-2 py-0.5 hover:bg-gray-50">👎 No</button>
       {isAuthenticated && onDelete && (
         <button onClick={() => onDelete(review.id)} className="ml-auto text-xs text-red-600 border border-red-100 rounded px-2 py-0.5 hover:bg-red-50">Delete</button>
       )}
-    </div>
+    </div> */}
   </div>
 )
 
