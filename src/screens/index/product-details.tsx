@@ -1266,7 +1266,7 @@ export default function ProductDetails() {
             <ul className="nf-pd-perks" aria-label="Shopping benefits">
               <li>
                 <LuTruck size={28} strokeWidth={1.6} aria-hidden />
-                <span>Free Shipping on Orders Above ₹499</span>
+                <span>Free Shipping on Orders Above ₹2000</span>
               </li>
               <li>
                 <LuHeadset size={28} strokeWidth={1.6} aria-hidden />
