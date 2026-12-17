@@ -3,26 +3,18 @@
 /**
  * ProductDetails.tsx
  * ══════════════════════════════════════════════════════════════════════
- *  FIX: [object Object] shown in:
- *    - Breadcrumb: "Home / Shop / [object Object] / Product Name"
- *    - ProductInfo: "Category: [object Object]"
- *    - RelatedProducts subtitle: "More from [object Object]"
+ *  Desktop layout/code is unchanged.
  *
- *  ROOT CAUSE:
- *  The API returns category as { id: number, name: string }.
- *  The extraction code had multiple bugs that caused the raw object
- *  to leak into the UI instead of extracting the .name string.
+ *  MOBILE-ONLY UPDATE (this version):
+ *   - Customer Reviews: header stacks, CTA full-width, review form stacks,
+ *     review cards become a swipeable snap carousel (<768px)
+ *   - Related Products: swipeable snap scroller with compact card text (<768px)
+ *   - All mobile CSS lives in MOBILE_REVIEWS_RELATED_CSS inside a
+ *     @media (max-width: 767px) block, so desktop is never affected.
+ *   - Review form uses `md:` Tailwind prefixes so the desktop row layout
+ *     (>=768px) stays exactly as before.
  *
- *  FIX: extractCategory() — single robust helper that handles all shapes:
- *    product.category = "Portrait Frames"       (plain string)
- *    product.category = { id: N, name: "..." }  (object from API)
- *    product.category = { id: N, name: null }   (broken → uses tag)
- *    product.category = undefined               (missing → uses tag)
- *
- *  ALSO FIXED:
- *  - normalised object from getProductById() now sets category as plain
- *    string, not as { id: 0, name: string }
- *  - All String() coercions now safely checked before rendering
+ *  EARLIER FIX: extractCategory() prevents "[object Object]" in the UI.
  * ══════════════════════════════════════════════════════════════════════
  */
 
@@ -71,6 +63,204 @@ const BRAND_SOLID    = '#2F4A3A';
 const WHATSAPP_NUMBER = '919766978839';
 const STOCK_QTY_FALLBACK = 7;
 const AVATAR_COLORS      = ['#2F4A3A', '#CC972A', '#537A38'];
+
+// ── Mobile-only styles for Customer Reviews + Related Products ────────────────
+// Everything is inside @media (max-width: 767px) → desktop CSS is untouched.
+const MOBILE_REVIEWS_RELATED_CSS = `
+@media (max-width: 767px) {
+
+  /* ───────── Customer Reviews ───────── */
+  #customer-reviews { max-width: 100%; overflow: hidden; }
+
+  #customer-reviews .nf-pd-section-head,
+  #customer-reviews .nf-pd-section-head-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  #customer-reviews .nf-pd-section-head h3 {
+    font-size: clamp(22px, 6vw, 26px);
+    line-height: 1.25;
+  }
+  #customer-reviews .nf-pd-section-meta,
+  #customer-reviews .nf-pd-section-meta-center {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+    font-size: 13px;
+  }
+  #customer-reviews .nf-pd-section-cta {
+    width: 100%;
+    max-width: 340px;
+    min-height: 44px;
+    justify-content: center;
+    margin-inline: auto;
+  }
+
+  /* Review cards → swipeable snap carousel */
+  #customer-reviews .nf-pd-review-grid {
+    display: flex !important;
+    grid-template-columns: none !important;
+    gap: 12px !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 4px 2px 14px;
+    margin-inline: -2px;
+  }
+  #customer-reviews .nf-pd-review-grid::-webkit-scrollbar { display: none; }
+  #customer-reviews .nf-pd-review-grid > * {
+    flex: 0 0 86%;
+    min-width: 0;
+    max-width: 86%;
+    scroll-snap-align: start;
+    text-align: left;
+  }
+  #customer-reviews .nf-pd-review-grid p,
+  #customer-reviews .nf-pd-review-grid div {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* ───────── Related Products ───────── */
+  section[aria-label="Related products"] {
+    max-width: 100%;
+    overflow: hidden;
+    padding-bottom: 88px; /* keeps cards clear of floating WhatsApp / call buttons */
+  }
+  section[aria-label="Related products"] .nf-pd-section-head h3 {
+    font-size: clamp(20px, 5.5vw, 24px);
+    line-height: 1.25;
+  }
+  section[aria-label="Related products"] .nf-pd-section-meta {
+    font-size: 13px;
+  }
+
+  /* Horizontal swipe scroller with snap */
+  .nf-pd-related-grid {
+    display: flex !important;
+    grid-template-columns: none !important;
+    flex-wrap: nowrap !important;
+    gap: 12px !important;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 4px 2px 14px;
+    margin-inline: -2px;
+  }
+  .nf-pd-related-grid::-webkit-scrollbar { display: none; }
+
+  /* Each product card: ~1.4 cards visible so users see it scrolls */
+  .nf-pd-related-grid > * {
+    flex: 0 0 68% !important;
+    max-width: 68% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    box-sizing: border-box;
+  }
+
+  /* Images: same square box for every card, never cropped or overflowing */
+  .nf-pd-related-grid img {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+  }
+
+  /* Product name: smaller, wraps to 2 lines instead of "Real Tomato…" */
+  .nf-pd-related-grid > * h1,
+  .nf-pd-related-grid > * h2,
+  .nf-pd-related-grid > * h3,
+  .nf-pd-related-grid > * h4,
+  .nf-pd-related-grid > * h5,
+  .nf-pd-related-grid > * h6,
+  .nf-pd-related-grid > * [class*="title"],
+  .nf-pd-related-grid > * [class*="name"] {
+    font-size: 17px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: 6px !important;
+    margin-inline: 0 !important;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* Price + discount pill */
+  .nf-pd-related-grid > * [class*="price"] {
+    font-size: 19px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap;
+  }
+  .nf-pd-related-grid > * [class*="discount"],
+  .nf-pd-related-grid > * [class*="badge"] {
+    font-size: 11px !important;
+    padding: 4px 10px !important;
+  }
+
+  /* SALE badge + wishlist heart: smaller so they don't cover the image */
+  .nf-pd-related-grid > * [class*="sale"],
+  .nf-pd-related-grid > * [class*="tag"] {
+    font-size: 11px !important;
+    padding: 4px 10px !important;
+  }
+
+  /* Add to cart: single line, full card width */
+  .nf-pd-related-grid > * button,
+  .nf-pd-related-grid > * a[class*="cart"] {
+    font-size: 12px !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    min-height: 44px;
+  }
+  .nf-pd-related-grid > * [class*="cart"] {
+    width: calc(100% - 24px) !important;
+    max-width: 100%;
+    margin-inline: auto !important;
+    padding: 12px 8px !important;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .nf-pd-related-skeleton {
+    flex: 0 0 68%;
+    min-height: 300px;
+    border-radius: 18px;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 360px) {
+  #customer-reviews .nf-pd-review-grid > * { flex-basis: 92%; max-width: 92%; }
+  .nf-pd-related-grid > * { flex-basis: 76% !important; max-width: 76% !important; }
+}
+
+/* Respect reduced-motion on the review carousel */
+@media (prefers-reduced-motion: reduce) {
+  #customer-reviews .nf-pd-review-grid { scroll-behavior: auto; }
+}
+`
 
 const STATIC_REVIEWS: Review[] = [
   {
@@ -140,7 +330,7 @@ const productImages = {
   p4: 'https://placehold.co/600x400?text=Product+4',
 };
 
-// ── ✅ FIX: Robust category extractor ─────────────────────────────────────────
+// ── Robust category extractor ─────────────────────────────────────────────────
 //
 // Handles ALL shapes the API + normalisers produce — never returns [object Object]:
 //   product.category = "Portrait Frames"          (plain string)
@@ -209,6 +399,8 @@ function toLayoutOneItem(p: Product): LayoutOneItem {
 }
 
 // ── ReviewForm ────────────────────────────────────────────────────────────────
+// Mobile: fields stack vertically (full width). md+ (>=768px): identical to the
+// original desktop row layout (name 1/3, rating 1/6, title flex-1).
 interface ReviewFormProps { onSubmit: (data: any) => Promise<void>; isSubmitting: boolean }
 
 const ReviewForm: React.FC<ReviewFormProps> = ({ onSubmit, isSubmitting }) => {
@@ -220,16 +412,16 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ onSubmit, isSubmitting }) => {
     setForm({ name: '', rating: 5, title: '', body: '' })
   }
   return (
-    <form onSubmit={handleSubmit} className="mb-6 bg-white p-4 rounded-xl border border-gray-200">
-      <div className="flex gap-3 mb-3">
-        <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" className="border border-gray-200 px-3 py-2 rounded w-1/3" />
-        <select value={String(form.rating)} onChange={e => setForm(f => ({ ...f, rating: Number(e.target.value) }))} className="border border-gray-200 px-3 py-2 rounded w-1/6">
+    <form onSubmit={handleSubmit} className="mb-6 bg-white p-4 rounded-xl border border-gray-200 w-full max-w-full">
+      <div className="flex flex-col gap-3 mb-3 md:flex-row">
+        <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" className="border border-gray-200 px-3 py-2 rounded w-full min-w-0 md:w-1/3" />
+        <select value={String(form.rating)} onChange={e => setForm(f => ({ ...f, rating: Number(e.target.value) }))} className="border border-gray-200 px-3 py-2 rounded w-full min-w-0 md:w-1/6">
           {[5,4,3,2,1].map(n => <option key={n} value={n}>{n} star</option>)}
         </select>
-        <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Title (optional)" className="border border-gray-200 px-3 py-2 rounded flex-1" />
+        <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Title (optional)" className="border border-gray-200 px-3 py-2 rounded w-full min-w-0 md:flex-1" />
       </div>
       <textarea value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} placeholder="Write your review" className="w-full border border-gray-200 px-3 py-2 rounded mb-3" rows={4} />
-      <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded text-white disabled:opacity-50" style={{ background: BRAND_GRADIENT }}>
+      <button type="submit" disabled={isSubmitting} className="w-full md:w-auto px-4 py-3 md:py-2 rounded text-white disabled:opacity-50" style={{ background: BRAND_GRADIENT }}>
         {isSubmitting ? 'Posting...' : 'Post Review'}
       </button>
     </form>
@@ -240,14 +432,14 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ onSubmit, isSubmitting }) => {
 interface ReviewCardProps { review: Review; index: number; isAuthenticated: boolean; onDelete?: (id: number) => void }
 
 const ReviewCard: React.FC<ReviewCardProps> = ({ review, index, isAuthenticated, onDelete }) => (
-  <div className="bg-white rounded-xl p-5 flex flex-col gap-3 border border-gray-200 shadow-sm">
+  <div className="bg-white rounded-xl p-5 flex flex-col gap-3 border border-gray-200 shadow-sm min-w-0">
     <div className="flex items-center gap-3">
       <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style={{ background: AVATAR_COLORS[index % AVATAR_COLORS.length] }}>
         {String(review.name ?? '?').trim().slice(0, 2).toUpperCase()}
       </div>
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <div className="text-base font-bold">{review.name ?? 'Customer'}</div>
-        <div className="flex items-center gap-1.5 mt-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
           <StarRating rating={Number(review.rating) || 0} size={14} />
           {review.verified && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-green-200 bg-green-50 text-green-700">✓ Verified</span>}
         </div>
@@ -406,7 +598,7 @@ const ShippingBox: React.FC<ShippingBoxProps> = ({ stockQty }) => {
 interface RelatedProductsProps {
   currentProductId: number
   categoryId?:      number
-  categoryName?:    string   // ← now always a plain string (never an object)
+  categoryName?:    string   // always a plain string (never an object)
 }
 
 const RelatedProducts: React.FC<RelatedProductsProps> = ({ currentProductId, categoryId, categoryName }) => {
@@ -930,7 +1122,7 @@ export default function ProductDetails() {
   const infoSections = buildInfoSections(product)
   const activeInfo = infoSections.find((section) => section.id === infoTab) || infoSections[0]
 
-  // ✅ FIX: Use extractCategory() — always returns plain strings, never objects
+  // Always returns plain strings, never objects
   const { categoryId, categoryName } = extractCategory(product)
 
   const mediaItems: MediaItem[] =
@@ -969,8 +1161,7 @@ export default function ProductDetails() {
           const origNum  = (basicProduct as any).originalPrice ? parseFloat(String((basicProduct as any).originalPrice).replace(/[^0-9.]/g, '')) : undefined
           const tag      = (basicProduct as any).tag
 
-          // ✅ FIX: category is now a PLAIN STRING, not { id: 0, name: string }
-          //   This prevents the category object from leaking into the UI
+          // category is a PLAIN STRING, not { id: 0, name: string }
           const normalised: any = {
             id:                 basicProduct.id,
             name:               basicProduct.name,
@@ -980,7 +1171,6 @@ export default function ProductDetails() {
             price:              priceNum,
             originalPrice:      origNum,
             discountPercentage: (basicProduct as any).discount   ?? undefined,
-            // ✅ Store category as plain string — extractCategory() handles it
             category:           tag ? String(tag) : undefined,
             images:             basicProduct.image ? [basicProduct.image] : [],
             variants:           (basicProduct as any).variants ?? [],
@@ -998,7 +1188,6 @@ export default function ProductDetails() {
             id: fb.id, name: fb.name ?? 'Product',
             price: fbPrice, images: fb.image ? [fb.image] : [],
             variants: [],
-            // ✅ Plain string — not an object
             category: fb.tag ? String(fb.tag) : undefined,
             tag: fb.tag,
           } as any)
@@ -1104,6 +1293,9 @@ export default function ProductDetails() {
     <>
       <NavbarOne />
 
+      {/* Mobile-only responsive styles for Customer Reviews + Related Products */}
+      <style>{MOBILE_REVIEWS_RELATED_CSS}</style>
+
       {toast && <Toast type={toast.type} message={toast.message} onClose={dismissToast} duration={toast.duration} />}
 
       <nav className="nf-pd-crumb" aria-label="Breadcrumb">
@@ -1171,19 +1363,19 @@ export default function ProductDetails() {
               </div>
             </div>
             {about ? (
-  <section className="nf-pd-brief" aria-labelledby="nf-pd-story-title">
-    <h2 id="nf-pd-story-title">Our Story</h2>
-    <div className="nf-pd-brief-text" lang="en">
-      {about
-        .split(/\n{2,}/)
-        .map((para) => para.trim())
-        .filter(Boolean)
-        .map((para, i) => (
-          <p key={i}>{para}</p>
-        ))}
-    </div>
-  </section>
-) : null}
+              <section className="nf-pd-brief" aria-labelledby="nf-pd-story-title">
+                <h2 id="nf-pd-story-title">Our Story</h2>
+                <div className="nf-pd-brief-text" lang="en">
+                  {about
+                    .split(/\n{2,}/)
+                    .map((para) => para.trim())
+                    .filter(Boolean)
+                    .map((para, i) => (
+                      <p key={i}>{para}</p>
+                    ))}
+                </div>
+              </section>
+            ) : null}
 
             {colorOptions.length ? (
               <div className="nf-pd-colors-wrap">

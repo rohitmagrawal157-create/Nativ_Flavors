@@ -37,6 +37,7 @@ function asRows(json: unknown): Row[] {
 // ─── Carousel settings ──────────────────────────────────────────────────────
 const MAX_ITEMS = 20
 const REEL_STEP_MS = 2000
+const TOUCH_RESUME_MS = 3500
 
 type TrendProduct = {
   id: string
@@ -357,7 +358,7 @@ export default function TrendsYouMayLike() {
     }
   }, [products, loading, error, syncEnds])
 
-  // One reel every 2 seconds. Pauses while the row is hovered or focused.
+  // One reel every 2 seconds. Pauses while the row is hovered, focused or touched.
   useEffect(() => {
     if (loading || error || products.length < 2) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -368,6 +369,7 @@ export default function TrendsYouMayLike() {
     if (!row || !section) return
 
     let paused = false
+    let touchTimer = 0
     const stepOnce = () => {
       if (paused || document.hidden) return
       const card = row.querySelector<HTMLElement>('.nf-tr-card')
@@ -388,18 +390,35 @@ export default function TrendsYouMayLike() {
     }
     const onHide = () => { paused = document.hidden }
 
+    // Touch: stop auto-advance while the finger is down, resume a few seconds after
+    const onTouchStart = () => {
+      paused = true
+      window.clearTimeout(touchTimer)
+    }
+    const onTouchEnd = () => {
+      window.clearTimeout(touchTimer)
+      touchTimer = window.setTimeout(() => { paused = false }, TOUCH_RESUME_MS)
+    }
+
     section.addEventListener('mouseenter', hold)
     section.addEventListener('mouseleave', release)
     section.addEventListener('focusin', hold)
     section.addEventListener('focusout', release)
+    section.addEventListener('touchstart', onTouchStart, { passive: true })
+    section.addEventListener('touchend', onTouchEnd, { passive: true })
+    section.addEventListener('touchcancel', onTouchEnd, { passive: true })
     document.addEventListener('visibilitychange', onHide)
     const timer = window.setInterval(stepOnce, REEL_STEP_MS)
     return () => {
       window.clearInterval(timer)
+      window.clearTimeout(touchTimer)
       section.removeEventListener('mouseenter', hold)
       section.removeEventListener('mouseleave', release)
       section.removeEventListener('focusin', hold)
       section.removeEventListener('focusout', release)
+      section.removeEventListener('touchstart', onTouchStart)
+      section.removeEventListener('touchend', onTouchEnd)
+      section.removeEventListener('touchcancel', onTouchEnd)
       document.removeEventListener('visibilitychange', onHide)
     }
   }, [products, loading, error])
@@ -436,10 +455,10 @@ export default function TrendsYouMayLike() {
                   <div className="nf-tr-skel-line" style={{ width: '45%' }} />
                   <div className="nf-tr-skel-line" style={{ width: '85%' }} />
                   <div className="nf-tr-skel-line" style={{ width: '35%' }} />
-                        </div>
-                      ))}
                 </div>
-              </div>
+              ))}
+            </div>
+          </div>
         ) : null}
 
         {!loading && error ? (
@@ -499,7 +518,7 @@ export default function TrendsYouMayLike() {
             {bar.size < 99 ? (
               <div className="nf-tr-progress" aria-hidden="true">
                 <span style={{ width: `${bar.size}%`, left: `${bar.pos}%` }} />
-        </div>
+              </div>
             ) : null}
 
             <p className="nf-tr-all-wrap">
@@ -523,8 +542,12 @@ export default function TrendsYouMayLike() {
         }
         @media (min-width: 1440px) { .nf-tr { --per: 7; } }
         @media (max-width: 1023px) { .nf-tr { --per: 4.2; } }
-        @media (max-width: 767px)  { .nf-tr { --per: 2.15; } }
-        @media (max-width: 559px)  { .nf-tr { --per: 1.15; --gap: 12px; } }
+        /* Large phones / small tablets: about 3 reels + a peek of the next */
+        @media (max-width: 767px)  { .nf-tr { --per: 3.2; --gap: 12px; } }
+        /* Phones: about 2 reels + a peek, so cards stay reel-sized (not full screen) */
+        @media (max-width: 559px)  { .nf-tr { --per: 2.2; --gap: 10px; } }
+        /* Very small phones */
+        @media (max-width: 359px)  { .nf-tr { --per: 1.9; } }
 
         .nf-tr-wrap { width: min(1720px, calc(100% - 48px)); margin: 0 auto; }
         .nf-tr-sr {
@@ -669,16 +692,45 @@ export default function TrendsYouMayLike() {
         .nf-tr-skel-line { height: 14px; margin: 0 14px; border-radius: 6px; background: #E9E5DD; animation: nfTrPulse 1.4s ease-in-out infinite; }
         @keyframes nfTrPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-        /* Mobile: arrows nahi, swipe */
+        /* ───────── Mobile (<= 767px): arrows hidden, swipe + snap ───────── */
         @media (max-width: 767px) {
           .nf-tr { padding: 48px 0; }
           .nf-tr-wrap { width: min(1720px, calc(100% - 32px)); }
-          .nf-tr-head { margin-bottom: 32px; }
+          .nf-tr-head { margin-bottom: 28px; }
+          .nf-tr-label { font-size: 12px; letter-spacing: 0.16em; }
+          .nf-tr-sub { font-size: 15px; line-height: 1.6; }
           .nf-tr-nav { display: none; }
+
+          /* One clean card per swipe instead of free-floating scroll */
+          .nf-tr-row {
+            scroll-snap-type: x mandatory;
+            scroll-padding-inline: 2px;
+            touch-action: pan-x pan-y;
+          }
+          .nf-tr-card { scroll-snap-stop: normal; }
+          .nf-tr-scroller::before, .nf-tr-scroller::after { width: 20px; }
+
           .nf-tr-shade { padding: 48px 12px 14px; }
           .nf-tr-name { font-size: 14px; }
           .nf-tr-price { font-size: 15px; }
+          .nf-tr-progress { margin-top: 12px; }
+          .nf-tr-all-wrap { margin-top: 16px; }
         }
+
+        /* ───────── Phones (<= 559px): compact reel cards ───────── */
+        @media (max-width: 559px) {
+          .nf-tr-card { min-width: 132px; border-radius: 10px; }
+          .nf-tr-wish { top: 8px; right: 8px; width: 36px; height: 36px; }
+          .nf-tr-wish svg { width: 16px; height: 16px; }
+          .nf-tr-shade { gap: 4px; padding: 40px 10px 12px; }
+          .nf-tr-cat { font-size: 10px; gap: 5px; }
+          .nf-tr-cat::before { width: 6px; height: 6px; }
+          .nf-tr-name { font-size: 13px; line-height: 1.25; }
+          .nf-tr-price { font-size: 14px; gap: 2px 6px; }
+          .nf-tr-mrp, .nf-tr-off { font-size: 11px; }
+          .nf-tr-skel-line { margin: 0 10px; height: 12px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .nf-tr-card, .nf-tr-nav, .nf-tr-retry, .nf-tr-frames img { transition: none; }
           .nf-tr-row { scroll-behavior: auto; }

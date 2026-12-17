@@ -4154,12 +4154,270 @@ a svg {
   cursor: not-allowed;
 }
 
-#root {
+#root,
+#__next {
   width: 100%;
+  min-width: 0;
   overflow-x: clip;
 }
 
-* {
-  max-width: 100vw;
+/* Responsive guardrails. Keep shrinkable content inside its grid without
+   globally capping every element (which also broke dialogs and carousels). */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+img,
+video,
+svg {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    min-width: 320px;
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  main,
+  section,
+  article,
+  .nf-plp,
+  .nf-pd-wrap,
+  .nf-auth,
+  .nf-cart,
+  .nf-orders,
+  .nf-profile,
+  .nf-wish {
+    min-width: 0;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .nf-plp {
+    padding: 16px 12px 36px;
+    gap: 14px;
+  }
+
+  .nf-plp-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nf-plp-head-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .nf-plp-sort {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .nf-plp button.nf-plp-sort-btn {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .nf-plp-sort-menu {
+    left: 0;
+    right: 0;
+    min-width: 0;
+  }
+
+  .nf-plp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+
+  .nf-pd-wrap {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .nf-pd-head {
+    gap: 8px;
+  }
+
+  .nf-pd-head h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .nf-pd-section form > .flex {
+    flex-wrap: wrap;
+  }
+
+  .nf-pd-section form > .flex > input,
+  .nf-pd-section form > .flex > select {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .nf-pd-related-grid,
+  .nf-pd-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nf-cart,
+  .nf-orders,
+  .nf-profile {
+    width: calc(100% - 24px);
+  }
+
+  .nf-cart-layout {
+    gap: 14px;
+  }
+
+  .nf-cart-card {
+    padding: 14px;
+  }
+
+  .nf-cart-line {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nf-cart-line img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .nf-cart-line-price {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .nf-orders-card-top {
+    flex-wrap: wrap;
+  }
+
+  .nf-orders-modal {
+    align-items: end;
+    padding: 8px;
+  }
+
+  .nf-orders-modal-card {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 14px 14px 8px 8px;
+  }
+
+  .nf-orders-detail-list li {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nf-orders-detail-list img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .nf-orders-detail-list em {
+    grid-column: 2;
+  }
+
+  .nf-profile {
+    padding-top: 20px;
+    padding-bottom: 40px;
+  }
+
+  .nf-profile-card {
+    padding: 16px;
+  }
+
+  .nf-footer-inner {
+    width: calc(100% - 32px);
+    padding-bottom: clamp(100px, 28vw, 200px);
+  }
+
+  .nf-footer-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 16px;
+    align-items: start;
+    justify-items: stretch;
+    margin-top: 22px;
+  }
+
+  .nf-footer-logo {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .nf-footer-logo img {
+    width: min(168px, 52vw);
+    height: auto;
+  }
+
+  .nf-footer-cats,
+  .nf-footer-policies {
+    width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+  }
+
+  .nf-footer-legal {
+    grid-column: 1 / -1;
+    width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .nf-footer a.nf-footer-cat,
+  .nf-footer a.nf-footer-policy {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .nf-footer .nf-footer-kicker {
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+
+  .nf-footer-care {
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .nf-footer-contact {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .nf-footer-care p {
+    margin-bottom: 2px;
+  }
+}
+
+@media (max-width: 420px) {
+  .nf-plp-grid,
+  .nf-pd-related-grid,
+  .nf-pd-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nf-profile-id {
+    align-items: flex-start;
+  }
+
+  .nf-profile-id h2 {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .nf-cart-head h1,
+  .nf-orders-head h1,
+  .nf-profile-head h1 {
+    font-size: clamp(28px, 8vw, 36px);
+  }
 }

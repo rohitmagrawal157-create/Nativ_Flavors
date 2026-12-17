@@ -159,16 +159,19 @@ export default function CustomerReviews() {
         </header>
 
         <div className={`nf-rv-scroller nf-block-photo${canPrev ? ' has-prev' : ''}${canNext ? ' has-next' : ''}`}>
-          <button type="button" className="nf-rv-nav nf-rv-prev" aria-label="Previous reviews" disabled={!canPrev} onClick={() => move(-1)}>
-            <Chevron dir="left" />
-          </button>
-          <div className="nf-rv-row" ref={rowRef} role="group" aria-roledescription="carousel" aria-label="Customer reviews">
+          <div className="nf-rv-row" ref={rowRef} role="group" aria-roledescription="carousel" aria-label="Customer reviews" tabIndex={0}>
             {REVIEWS.map((review) => <ReviewCard key={review.id} review={review} />)}
           </div>
-          <button type="button" className="nf-rv-nav nf-rv-next" aria-label="Next reviews" disabled={!canNext} onClick={() => move(1)}>
+        </div>
+        <nav className="nf-rv-controls" aria-label="Review carousel controls">
+          <button type="button" className="nf-rv-nav" aria-label="Previous reviews" disabled={!canPrev} onClick={() => move(-1)}>
+            <Chevron dir="left" />
+          </button>
+          <span className="nf-rv-hint">Explore more reviews</span>
+          <button type="button" className="nf-rv-nav" aria-label="Next reviews" disabled={!canNext} onClick={() => move(1)}>
             <Chevron dir="right" />
           </button>
-        </div>
+        </nav>
       </div>
       <style>{`
         .nf-rv, .nf-rv * { box-sizing: border-box; }
@@ -193,7 +196,8 @@ export default function CustomerReviews() {
         .nf-rv-scroller { position: relative; }
         .nf-rv-row {
           display: flex; gap: 22px; align-items: stretch;
-          overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+          min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+          scroll-behavior: smooth; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch;
           padding: 8px 2px 4px;
         }
         .nf-rv-row::-webkit-scrollbar { display: none; }
@@ -223,14 +227,17 @@ export default function CustomerReviews() {
         }
         .nf-rv-empty { max-width: 440px; min-height: 0; margin: 0 auto; padding: 28px 22px; text-align: center; }
         .nf-rv-date { margin-top: 14px !important; color: rgba(246, 243, 238, 0.72); font-size: 12px !important; }
-        .nf-rv-nav {
-          position: absolute; top: 58%; z-index: 2; width: 42px; height: 42px; padding: 0;
-          display: flex; align-items: center; justify-content: center;
-          border: 0; background: transparent; color: #2F4A3A; cursor: pointer;
+        .nf-rv-controls {
+          display: flex; align-items: center; justify-content: center; gap: 16px;
+          min-height: 48px; margin-top: 18px;
         }
-        .nf-rv-prev { left: -52px; }
-        .nf-rv-next { right: -52px; }
+        .nf-rv-nav {
+          flex: 0 0 44px; width: 44px; height: 44px; padding: 0;
+          display: flex; align-items: center; justify-content: center;
+          border: 1px solid #D8D4CB; border-radius: 50%; background: #fff; color: #2F4A3A; cursor: pointer;
+        }
         .nf-rv-nav:disabled { opacity: 0.28; cursor: default; }
+        .nf-rv-hint { color: #6E736F; font-size: 13px; text-align: center; }
         .nf-rv-state { min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
         .nf-rv-state p { margin: 0; font-size: 16px; }
         .nf-rv-retry {
@@ -241,13 +248,27 @@ export default function CustomerReviews() {
         @keyframes nfRvPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
         @media (max-width: 980px) {
           .nf-rv-card { flex-basis: calc((100% - 22px) / 2); }
-          .nf-rv-wrap { width: min(1120px, calc(100% - 88px)); }
+          .nf-rv-wrap { width: min(1120px, calc(100% - 48px)); }
         }
         @media (max-width: 680px) {
           .nf-rv { padding: 48px 0 56px; }
-          .nf-rv-wrap { width: min(1120px, calc(100% - 32px)); }
-          .nf-rv-card { flex-basis: 100%; }
-          .nf-rv-nav { display: none; }
+          .nf-rv-wrap { width: calc(100% - 32px); }
+          .nf-rv-head { margin-bottom: 24px; }
+          .nf-rv-card { flex-basis: 88%; }
+          .nf-rv-row { gap: 12px; padding: 6px 1px 12px; }
+          .nf-rv-quote { min-height: 176px; padding: 32px 18px 20px; border-radius: 14px; }
+          .nf-rv .nf-rv-quote p { font-size: 15px; line-height: 1.6; }
+          .nf-rv-who { gap: 10px; }
+          .nf-rv-avatar { width: 56px; height: 56px; }
+          .nf-rv-controls { justify-content: space-between; gap: 8px; margin-top: 8px; }
+          .nf-rv-nav { flex-basis: 42px; width: 42px; height: 42px; }
+          .nf-rv-hint { font-size: 12px; }
+        }
+        @media (max-width: 360px) {
+          .nf-rv-wrap { width: calc(100% - 24px); }
+          .nf-rv-card { flex-basis: 94%; }
+          .nf-rv-controls { gap: 6px; }
+          .nf-rv-hint { font-size: 11px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .nf-rv-row { scroll-behavior: auto; }
